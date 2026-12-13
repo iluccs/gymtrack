@@ -115,7 +115,7 @@ function Login() {
     if (!supabase) return;
     setBusy(true);
     setErr(null);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setBusy(false);
     if (error) setErr(navigator.onLine ? 'E-mail ou senha inválidos.' : 'Sem conexão. Conecte-se para o primeiro acesso.');
     else void syncNow();
@@ -127,9 +127,9 @@ function Login() {
         <h1 className="font-display text-3xl font-bold">RepLog</h1>
         <p className="mt-1 text-sm text-ink-400">Entre para acessar seus treinos.</p>
         <label className="label mt-6">E-mail</label>
-        <input className="field" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input className="field" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required />
         <label className="label mt-3">Senha</label>
-        <input className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <input className="field" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} required />
         {err && <p className="mt-3 text-sm text-red-500">{err}</p>}
         <Button variant="primary" className="mt-5 w-full py-3.5" disabled={busy}>
           {busy ? 'Entrando…' : 'Entrar'}
