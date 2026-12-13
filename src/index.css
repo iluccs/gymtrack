@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --c-bg: 242 242 245;
+  --c-surface: 255 255 255;
+  --c-surface2: 236 236 240;
+  --c-line: 220 220 226;
+  --c-muted: 108 108 118;
+  --c-text: 16 16 20;
+  color-scheme: light;
+}
+.dark {
+  --c-bg: 8 8 9;
+  --c-surface: 22 22 24;
+  --c-surface2: 34 34 38;
+  --c-line: 46 46 52;
+  --c-muted: 146 146 156;
+  --c-text: 246 246 248;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  @apply bg-ink-950 text-ink-100 font-sans antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+}
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+/* evita zoom automático do Safari em campos (fonte >= 16px) */
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-safe {
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.field {
+  @apply w-full rounded-xl bg-ink-800 border border-ink-700 px-3 py-2.5 outline-none focus:border-brand transition-colors placeholder:text-ink-400/70;
+}
+.label {
+  @apply block text-xs font-medium text-ink-400 mb-1;
+}
+@keyframes pop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.animate-pop {
+  animation: pop 0.22s ease-out;
+}
+@keyframes slideup {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-slideup {
+  animation: slideup 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
