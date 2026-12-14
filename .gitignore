@@ -11,3 +11,4 @@ playwright-report
 docs/redesign/after/*
 !docs/redesign/after/390-*
 !docs/redesign/after/webkit-390-*
+dist-auth

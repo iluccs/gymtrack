@@ -4,8 +4,11 @@ import { Logo, LogoMark } from './components/Logo';
 import { RestTimerBar } from './components/RestTimerBar';
 import { Button, ConfirmHost, Skeleton, ToastHost } from './components/ui';
 import { useProfile } from './lib/hooks';
+import type { User } from '@supabase/supabase-js';
+import { PasswordForm } from './components/PasswordForm';
+import { needsPasswordSetup } from './lib/account';
 import { cloudEnabled, supabase } from './lib/supabase';
-import { ensureOwner, syncNow } from './lib/sync';
+import { ensureOwner, signOutAndWipe, syncNow } from './lib/sync';
 import { timerPrefs, useRestTimer } from './lib/timer';
 import { useExecuting } from './lib/uiState';
 import { cn } from './lib/util';
@@ -34,18 +37,25 @@ function readHash(): TabId {
 }
 
 export default function App() {
-  const [auth, setAuth] = useState<'checking' | 'in' | 'out'>(cloudEnabled ? 'checking' : 'in');
+  const [auth, setAuth] = useState<'checking' | 'in' | 'out' | 'setup'>(cloudEnabled ? 'checking' : 'in');
   useEffect(() => {
     if (!supabase) return;
     // Antes de mostrar o app, confirma que os dados do aparelho são deste usuário.
-    const apply = async (userId: string | undefined) => {
-      if (!userId) return setAuth('out');
-      await ensureOwner(userId);
+    // Conta com senha provisória (primeiro acesso) vai antes para a tela de criar senha.
+    const apply = async (user: User | undefined) => {
+      if (!user) return setAuth('out');
+      await ensureOwner(user.id);
+      // A sessão salva no aparelho pode ter dados antigos da conta: confirma no servidor
+      // antes de pedir a senha. Sem conexão, não bloqueia quem já usava o app.
+      if (needsPasswordSetup(user) && supabase) {
+        const { data, error } = await supabase.auth.getUser();
+        if (!error && data.user && needsPasswordSetup(data.user)) return setAuth('setup');
+      }
       setAuth('in');
     };
-    void supabase.auth.getSession().then(({ data }) => apply(data.session?.user.id));
+    void supabase.auth.getSession().then(({ data }) => apply(data.session?.user));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
-      setTimeout(() => void apply(s?.user.id), 0);
+      setTimeout(() => void apply(s?.user), 0);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -56,6 +66,15 @@ export default function App() {
       </div>
     );
   if (auth === 'out') return <Login />;
+  if (auth === 'setup')
+    return (
+      <FirstAccess
+        onDone={() => {
+          setAuth('in');
+          void syncNow();
+        }}
+      />
+    );
   return <Shell />;
 }
 
@@ -205,8 +224,35 @@ function Login() {
         <Button type="submit" variant="primary" className="mt-3 w-full min-h-[52px] text-[16px]" disabled={busy}>
           {busy ? 'Entrando…' : 'Entrar'}
         </Button>
-        <p className="mt-6 text-[13px] text-subtle">Acesso pessoal. O usuário é criado no painel do Supabase.</p>
+        <p className="mt-6 text-[13px] text-subtle">Acesso pessoal. No primeiro acesso, entre com a senha provisória que você recebeu.</p>
       </form>
+    </div>
+  );
+}
+
+function FirstAccess({ onDone }: { onDone: () => void }) {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    void supabase?.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+  }, []);
+  const leave = async () => {
+    await signOutAndWipe();
+    location.reload();
+  };
+  return (
+    <div className="min-h-[100dvh] flex flex-col px-6 pt-safe pb-[max(env(safe-area-inset-bottom),24px)]" data-testid="first-access">
+      <div className="m-auto w-full max-w-sm">
+        <Logo size={44} />
+        <h1 className="mt-8 font-display text-title2 font-bold">Crie sua senha</h1>
+        <p className="mt-2 text-[15px] text-muted">
+          Este é seu primeiro acesso. Troque a senha provisória por uma que só você conheça.
+        </p>
+        {email && <p className="mt-3 text-[14px] text-subtle break-all">{email}</p>}
+        <PasswordForm className="mt-8" submitLabel="Salvar e continuar" onDone={onDone} />
+        <Button variant="ghost" className="mt-3 w-full" onClick={leave}>
+          Sair
+        </Button>
+      </div>
     </div>
   );
 }

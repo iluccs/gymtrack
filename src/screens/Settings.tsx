@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogoMark } from '../components/Logo';
-import { ListRow, NumField, Segmented, Toggle, confirmDialog, toast } from '../components/ui';
+import { PasswordForm } from '../components/PasswordForm';
+import { ListRow, NumField, Segmented, Sheet, Toggle, confirmDialog, toast } from '../components/ui';
 import { buildBackup, downloadText, historyCSV, isBackup, restoreBackup } from '../lib/backup';
 import { put, requestPersistentStorage } from '../lib/db';
 import { todayISO } from '../lib/dates';
@@ -51,6 +52,7 @@ export function SettingsScreen() {
   const [sync, setSync] = useState<{ state: SyncState; lastSync: number | null; pending: number; error: string | null }>({ state: 'local', lastSync: null, pending: 0, error: null });
   const [email, setEmail] = useState<string | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [pwOpen, setPwOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [groups, setGroups] = useState(profile.priorityGroups.join(', '));
   const [comp, setComp] = useState(profile.complementary.join(', '));
@@ -232,9 +234,20 @@ export function SettingsScreen() {
 
       {cloudEnabled && (
         <Group title="Conta" note="Ao sair, os dados são removidos deste aparelho e voltam quando você entrar de novo.">
+          <ListRow label="Alterar senha" onClick={() => setPwOpen(true)} />
           <ListRow label="Sair da conta" danger chevron={false} onClick={signOut} />
         </Group>
       )}
+      <Sheet open={pwOpen} onClose={() => setPwOpen(false)} title="Alterar senha">
+        <PasswordForm
+          className="pb-2"
+          submitLabel="Salvar nova senha"
+          onDone={() => {
+            setPwOpen(false);
+            toast('Senha alterada');
+          }}
+        />
+      </Sheet>
 
       <div className="mt-10 flex flex-col items-center gap-2 text-center">
         <LogoMark size={28} />

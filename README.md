@@ -86,6 +86,16 @@ Para dar acesso a outra pessoa, crie um usuário para ela em **Authentication �
 - Se outro usuário entrar num aparelho que tinha dados de outra conta, esses dados locais são apagados antes de baixar os da conta nova; nada é misturado.
 - Dados criados no modo local, antes do primeiro login, são enviados para a conta que entrar primeiro.
 
+## Adicionar uma pessoa (primeiro acesso)
+
+1. No Supabase, **Authentication › Users › Add user › Create new user**: e-mail, uma senha provisória e **Auto Confirm User** marcado. Não use "Send invitation": o convite cria a conta sem senha.
+2. Passe o e-mail e a senha provisória para a pessoa.
+3. No primeiro login o app pede que ela crie a própria senha (mínimo de 8 caracteres) antes de liberar o resto. Depois, ela pode trocar a senha em Ajustes › Conta › Alterar senha.
+
+A marca de "senha já definida" fica em `user_metadata.password_set` na própria conta. Para dispensar uma conta antiga dessa etapa: `update auth.users set raw_user_meta_data = raw_user_meta_data || '{"password_set": true}' where email = '...';`
+
+Testes desse fluxo (Supabase simulado, nada sai para a internet): `npx playwright test -c playwright.auth.config.ts`.
+
 ## Publicar na Vercel
 
 1. Envie o projeto para um repositório no GitHub.
