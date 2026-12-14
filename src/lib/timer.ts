@@ -14,7 +14,7 @@ export interface TimerState {
   alerted: boolean;
 }
 
-const KEY = 'replog-timer';
+const KEY = 'gymtrack-timer';
 const empty: TimerState = { endAt: null, pausedLeft: null, totalMs: 0, label: '', finishedAt: null, alerted: false };
 
 function load(): TimerState {

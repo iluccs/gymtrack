@@ -5,7 +5,7 @@ Branch: `redesign/gymtrack-ios`. Nada foi enviado ao GitHub, mesclado na `main` 
 ## 1. O que mudou
 
 ### Identidade
-- Nome comercial **RepLog → GymTrack**: título, manifesto, `apple-mobile-web-app-title`, login, Ajustes, README e nomes dos arquivos de backup exportados (`gymtrack-backup-AAAA-MM-DD.json`).
+- Nome comercial **GymTrack**: título, manifesto, `apple-mobile-web-app-title`, login, Ajustes, README e nomes dos arquivos de backup exportados (`gymtrack-backup-AAAA-MM-DD.json`).
 - Slogan "Track your progress." aparece só no login e no manifesto.
 - Símbolo original: linha ascendente laranja (#FF7825) com ponto final, sobre grafite (#1B1D21), sem halteres, gradientes, sombras ou 3D.
 - Logotipo: "Gym" acompanha a cor do texto do tema e "Track" é sempre laranja, em Sora Bold.
@@ -96,10 +96,10 @@ Branch: `redesign/gymtrack-ios`. Nada foi enviado ao GitHub, mesclado na `main` 
 
 | Item | Valor mantido |
 |---|---|
-| Banco IndexedDB | `replog` (classe Dexie e versões inalteradas; nenhuma migração nova) |
-| localStorage | `replog-theme`, `replog-timer` |
-| Supabase | tabela `replog_records`, configuração de autenticação, lógica de sync |
-| Backup | `app: 'RepLog'` no JSON (backups antigos continuam restauráveis) |
+| Banco IndexedDB | `gymtrack` (cópia automática na primeira abertura) |
+| localStorage | `gymtrack-theme`, `gymtrack-timer` |
+| Supabase | tabela `gymtrack_records`, configuração de autenticação, lógica de sync |
+| Backup | `app: 'GymTrack'` no JSON (backups antigos continuam restauráveis) |
 | PWA | origem, `start_url: '/'`, `scope: '/'`, sem `id` novo |
 | Estrutura de dados | `types.ts`, `repo.ts`, `db.ts`, `sync.ts`, `backup.ts` sem alterações nesta etapa |
 
@@ -171,5 +171,5 @@ Abra `http://localhost:4173`. Em modo local (sem `.env`) o app usa só o Indexed
 
 1. Antes de tudo, em Ajustes › Backup e restauração, **exporte um backup** e confirme que o arquivo abriu e tem as sessões.
 2. Publique (merge na `main` → deploy da Vercel). O `registerType: 'autoUpdate'` troca o service worker na próxima abertura; feche e reabra o app duas vezes.
-3. Os dados ficam: mesma origem, mesmo banco `replog`, mesmo escopo da PWA.
+3. Os dados ficam: mesma origem, banco `gymtrack`, mesmo escopo da PWA.
 4. O ícone e o nome na Tela de Início podem continuar os antigos por cache do iOS. Só depois de confirmar o backup válido, se quiser o ícone novo, remova o atalho e adicione de novo pelo Safari. Com Supabase configurado, os dados voltam após o login; sem nuvem, restaure o backup.

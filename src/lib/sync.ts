@@ -1,6 +1,6 @@
 // Sincronização offline-first entre IndexedDB (Dexie) e Supabase.
 //
-// Modelo: cada registro local vira uma linha em `replog_records` (id, collection, data jsonb,
+// Modelo: cada registro local vira uma linha em `gymtrack_records` (id, collection, data jsonb,
 // updated_at). Gravações locais marcam `dirty = 1`. A sincronização:
 //   1. PULL: baixa linhas alteradas no servidor desde o último cursor (server_ts) e aplica
 //      last-write-wins por updated_at (uma alteração local pendente mais nova é preservada).
@@ -37,7 +37,7 @@ function setStatus(p: Partial<Status>) {
   subs.forEach((f) => f(status));
 }
 
-const TABLE = 'replog_records';
+let recordsTable = 'gymtrack_records';
 const OWNER_KEY = 'owner_user_id';
 
 /** Apaga todos os dados deste aparelho (treinos, fichas, perfil, cursor de sync). */
@@ -46,7 +46,7 @@ export async function wipeLocalData(): Promise<void> {
     for (const t of db.tables) await t.clear();
   });
   try {
-    localStorage.removeItem('replog-timer');
+    localStorage.removeItem('gymtrack-timer');
   } catch {
     /* ignora */
   }
@@ -111,12 +111,17 @@ async function pull(userId: string): Promise<void> {
   const page = 500;
   for (;;) {
     const { data, error } = await supabase
-      .from(TABLE)
+      .from(recordsTable)
       .select('id, collection, data, updated_at, deleted, server_ts')
       .eq('user_id', userId)
       .gt('server_ts', since)
       .order('server_ts', { ascending: true })
       .range(from, from + page - 1);
+    // Instalações que ainda não aplicaram a migração SQL.
+    if (error?.code === 'PGRST205' && recordsTable === 'gymtrack_records' && from === 0) {
+      recordsTable = 'replog_records';
+      continue;
+    }
     if (error) throw error;
     const rows = (data ?? []) as RemoteRow[];
     for (const r of rows) {
@@ -140,7 +145,7 @@ async function push(userId: string): Promise<void> {
         void _d;
         return { id: r.id, user_id: userId, collection: c, data, updated_at: updatedAt, deleted: !!deleted };
       });
-      const { error } = await supabase.from(TABLE).upsert(payload, { onConflict: 'user_id,id' });
+      const { error } = await supabase.from(recordsTable).upsert(payload, { onConflict: 'user_id,id' });
       if (error) throw error;
       await db.transaction('rw', table(c), async () => {
         for (const r of chunk) {
@@ -184,6 +189,7 @@ export async function syncNow(): Promise<void> {
       }
       setStatus({ state: 'syncing', error: null });
       await ensureOwner(user.id);
+      recordsTable = 'gymtrack_records';
       await pull(user.id);
       await push(user.id);
       setStatus({ state: 'idle', lastSync: Date.now(), pending: await countPending(), error: null });

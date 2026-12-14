@@ -54,7 +54,7 @@ Para testar no iPhone pela rede local, use `npm run dev -- --host` e abra o IP d
 ## Configurar o Supabase (nuvem e sincronização)
 
 1. Crie um projeto em <https://supabase.com>.
-2. Abra **SQL Editor › New query**, cole o conteúdo de `supabase/migrations/20261213000000_replog_init.sql` e clique em **Run**. Isso cria a tabela `replog_records` com RLS: cada usuário só lê e grava as próprias linhas.
+2. Abra **SQL Editor › New query**, cole o conteúdo de `supabase/migrations/20261213000000_gymtrack_init.sql` e clique em **Run**. Isso cria a tabela `gymtrack_records` com RLS: cada usuário só lê e grava as próprias linhas.
 3. Em **Authentication › Sign In / Providers**, desative **Allow new users to sign up**. Assim ninguém consegue se cadastrar.
 4. Em **Authentication › Users › Add user**, crie o seu usuário (e-mail e senha) e marque **Auto Confirm User**.
 5. Em **Project Settings › API Keys**, copie a **publishable key** (`sb_publishable_...`). A **Project URL** fica em **Project Settings › Data API** (ou no botão **Connect**).
@@ -165,6 +165,6 @@ As imagens vão para `docs/redesign/<SHOT_LABEL>/`. Os dados de demonstração u
 
 ## Identidade visual
 
-- Nome comercial: **GymTrack**. Os identificadores internos continuam os mesmos (banco IndexedDB `replog`, chaves `replog-theme` e `replog-timer`, tabela `replog_records`, `app: 'RepLog'` no arquivo de backup), então dados, backups e a instalação existente continuam valendo.
+- O GymTrack copia o banco local anterior na primeira abertura na mesma origem. Backups antigos continuam válidos. Para atualizar um Supabase existente, execute somente a migração 20261214000000_gymtrack_upgrade.sql após atualizar os clientes. Não execute o script inicial em um banco existente.
 - Tokens de cor, tipografia e raios em `src/index.css` e `tailwind.config.js`. Fontes Sora e Inter empacotadas localmente (funcionam offline).
 - Logotipos em `docs/brand/`. Ícones PNG gerados a partir de `scripts/icon-full.svg` e `scripts/icon-maskable.svg` com `npm run icons` (usa o Chromium do Playwright; aceita `CHROME_PATH`).

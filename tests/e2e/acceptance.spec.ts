@@ -14,7 +14,7 @@ async function openHome(page: Page) {
   await expect(page.getByText(/^Olá/)).toBeVisible();
 }
 
-test.describe.serial('RepLog — prescrição de repetições (ficha JSON)', () => {
+test.describe.serial('GymTrack — prescrição de repetições (ficha JSON)', () => {
   const JSON_PATH = new URL('../fixtures/ficha-exemplo.json', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
   let context: BrowserContext;
   let page: Page;
@@ -83,7 +83,7 @@ test.describe.serial('RepLog — prescrição de repetições (ficha JSON)', () 
   });
 });
 
-test.describe.serial('RepLog — fluxo completo', () => {
+test.describe.serial('GymTrack — fluxo completo', () => {
   let context: BrowserContext;
   let page: Page;
   test.beforeAll(async ({ browser }) => {
@@ -223,13 +223,13 @@ test.describe.serial('RepLog — fluxo completo', () => {
     const path = 'test-results/backup-e2e.json';
     await dl.saveAs(path);
     const json = JSON.parse(readFileSync(path!, 'utf8'));
-    expect(json.app).toBe('RepLog');
+    expect(json.app).toBe('GymTrack');
     expect(json.data.sessions.length).toBe(2);
 
     // apaga todo o armazenamento local
     await page.evaluate(async () => {
       await new Promise((r) => {
-        const req = indexedDB.deleteDatabase('replog');
+        const req = indexedDB.deleteDatabase('gymtrack');
         req.onsuccess = req.onerror = req.onblocked = () => r(null);
       });
     });

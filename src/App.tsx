@@ -105,7 +105,7 @@ function Shell() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? THEME_COLOR.dark : THEME_COLOR.light);
     // Chave de persistência mantida (identificador interno, não renomear).
     try {
-      localStorage.setItem('replog-theme', JSON.stringify(profile.settings.theme));
+      localStorage.setItem('gymtrack-theme', JSON.stringify(profile.settings.theme));
     } catch {
       /* ignora */
     }

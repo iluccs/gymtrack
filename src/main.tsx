@@ -1,9 +1,10 @@
+import './lib/migrateStorage';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import './index.css';
-import { requestPersistentStorage } from './lib/db';
+import { migrateLocalDatabase, requestPersistentStorage } from './lib/db';
 import { ensureProfile } from './lib/repo';
 import { startAutoSync } from './lib/sync';
 import { unlockAudio } from './lib/timer';
@@ -16,11 +17,12 @@ window.addEventListener('touchend', unlockAudio, { passive: true });
 
 async function boot() {
   try {
-    const saved = JSON.parse(localStorage.getItem('replog-theme') ?? 'null');
+    const saved = JSON.parse(localStorage.getItem('gymtrack-theme') ?? 'null');
     if (saved === 'light') document.documentElement.classList.remove('dark');
   } catch {
     /* ignora */
   }
+  await migrateLocalDatabase();
   await ensureProfile();
   void requestPersistentStorage();
   startAutoSync();
@@ -30,4 +32,7 @@ async function boot() {
     </React.StrictMode>,
   );
 }
-void boot();
+void boot().catch(error => {
+  console.error(error);
+  document.getElementById('root')!.textContent = 'Não foi possível abrir seus dados. Não limpe o armazenamento. Recarregue a página para tentar de novo.';
+});

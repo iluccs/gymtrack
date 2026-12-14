@@ -7,7 +7,7 @@ export interface MetaRow {
   value: unknown;
 }
 
-class RepLogDB extends Dexie {
+class GymTrackDB extends Dexie {
   profile!: Table<Profile, string>;
   programs!: Table<Program, string>;
   workouts!: Table<Workout, string>;
@@ -15,8 +15,8 @@ class RepLogDB extends Dexie {
   measurements!: Table<BodyMeasurement, string>;
   meta!: Table<MetaRow, string>;
 
-  constructor() {
-    super('replog');
+  constructor(name = 'gymtrack') {
+    super(name);
     this.version(1).stores({
       profile: 'id, dirty',
       programs: 'id, active, archived, dirty',
@@ -61,7 +61,7 @@ export function normalizeTemplate<T extends ExerciseTemplate>(e: T): T {
   };
 }
 
-export const db = new RepLogDB();
+export const db = new GymTrackDB();
 
 export const COLLECTIONS: CollectionName[] = ['profile', 'programs', 'workouts', 'sessions', 'measurements'];
 
@@ -123,4 +123,23 @@ export async function requestPersistentStorage(): Promise<boolean> {
     /* ignora */
   }
   return false;
+}
+
+// Copie também os metadados de propriedade e sincronização antes de criar o perfil.
+export async function migrateLocalDatabase() {
+  if (await db.profile.count() || !(await Dexie.exists('replog'))) return;
+  const previous = new GymTrackDB('replog');
+  try {
+    const snapshot = await previous.transaction('r', previous.tables, () =>
+      Promise.all(previous.tables.map(async table => ({
+        name: table.name, rows: await table.toArray(),
+      })))
+    );
+    await db.transaction('rw', db.tables, async () => {
+      if (await db.profile.count()) return;
+      for (const { name, rows } of snapshot) await db.table(name).bulkAdd(rows);
+    });
+  } finally {
+    previous.close();
+  }
 }

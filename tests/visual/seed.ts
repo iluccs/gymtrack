@@ -17,12 +17,12 @@ export async function importFicha(page: Page) {
   await expect(page.getByText('Ficha atual', { exact: true }).first()).toBeVisible();
 }
 
-/** Perfil, sessões das últimas semanas e medidas, gravados direto no IndexedDB "replog". */
+/** Perfil, sessões das últimas semanas e medidas, gravados direto no IndexedDB "gymtrack". */
 export async function seedHistory(page: Page) {
   await page.evaluate(async () => {
     const open = () =>
       new Promise<IDBDatabase>((res, rej) => {
-        const r = indexedDB.open('replog');
+        const r = indexedDB.open('gymtrack');
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       });

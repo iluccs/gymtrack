@@ -1,4 +1,4 @@
-// Tipos do domínio do RepLog.
+// Tipos do domínio do GymTrack.
 
 export type ExerciseKind = 'strength' | 'abs' | 'core' | 'cardio';
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'other';

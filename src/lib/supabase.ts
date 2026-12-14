@@ -9,6 +9,6 @@ export const cloudEnabled = !!(url && key && !url.includes('SEU-PROJETO'));
 
 export const supabase: SupabaseClient | null = cloudEnabled
   ? createClient(url as string, key as string, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'replog-auth' },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'gymtrack-auth' },
     })
   : null;

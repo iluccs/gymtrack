@@ -2,7 +2,7 @@ import { COLLECTIONS, db, putMany, table } from './db';
 import type { CollectionName, Session, SyncMeta } from './types';
 
 export interface BackupFile {
-  app: 'RepLog';
+  app: 'GymTrack' | 'RepLog';
   version: 1;
   exportedAt: string;
   data: Record<CollectionName, unknown[]>;
@@ -18,11 +18,11 @@ export async function buildBackup(): Promise<BackupFile> {
       return rest;
     });
   }
-  return { app: 'RepLog', version: 1, exportedAt: new Date().toISOString(), data };
+  return { app: 'GymTrack', version: 1, exportedAt: new Date().toISOString(), data };
 }
 
 export function isBackup(v: unknown): v is BackupFile {
-  return !!v && typeof v === 'object' && (v as BackupFile).app === 'RepLog' && !!(v as BackupFile).data;
+  return !!v && typeof v === 'object' && ['GymTrack', 'RepLog'].includes((v as BackupFile).app) && !!(v as BackupFile).data;
 }
 
 /** Restaura um backup: registros com o mesmo id são substituídos; os demais são preservados. */
