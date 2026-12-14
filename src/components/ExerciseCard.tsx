@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronDown, History, Minus, Pause, Play, Plus, Sparkles, Trash2, Trophy } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { formatDuration, formatShort } from '../lib/dates';
+import { prescription, restText, suggestedReps, suggestionText } from '../lib/prescription';
 import { bestOf, exerciseHistory, newSet, progressionHint, recomputeExercise } from '../lib/repo';
 import { beep, restTimer, useStopwatch } from '../lib/timer';
 import type { Difficulty, SessionExercise, SetEntry, Settings } from '../lib/types';
@@ -17,13 +18,7 @@ const DIFF: { v: Difficulty; l: string }[] = [
   { v: 'muito_dificil', l: 'Muito difícil' },
 ];
 
-export function prescription(ex: { kind: string; sets: number | null; repsMin: number | null; repsMax: number | null; durationSec: number | null }): string {
-  if (ex.kind === 'cardio') return ex.durationSec ? `${Math.round(ex.durationSec / 60)} min` : 'Duração livre';
-  const sets = ex.sets ?? '?';
-  if (ex.durationSec && !ex.repsMin) return `${sets} × ${ex.durationSec}s`;
-  if (!ex.repsMin) return `${sets} séries`;
-  return `${sets} × ${ex.repsMin}${ex.repsMax && ex.repsMax !== ex.repsMin ? `–${ex.repsMax}` : ''}`;
-}
+export { prescription };
 
 function setLine(s: SetEntry, perSide: boolean): string {
   const w = s.weight ? `${fmtNum(s.weight, 2)}${perSide ? '/lado' : ''} kg` : '';
@@ -72,8 +67,9 @@ export function ExerciseCard({
     if (r.done && !ex.done) onCompleted();
   };
 
+  /** Editar carga/reps/tempo ou marcar a série confirma os valores: deixam de ser "sugeridos". */
   const setSet = (i: number, patch: Partial<SetEntry>) => {
-    const sets_log = ex.sets_log.map((s, j) => (j === i ? { ...s, ...patch } : s));
+    const sets_log = ex.sets_log.map((s, j) => (j === i ? { ...s, ...patch, prefilled: false } : s));
     update({ ...ex, sets_log });
   };
 
@@ -92,6 +88,11 @@ export function ExerciseCard({
   };
 
   const doneCount = ex.sets_log.filter((s) => s.done).length;
+  const rx = prescription(ex);
+  const sug = suggestionText(ex);
+  const rest = restText(ex);
+  const repsPlaceholder = suggestedReps(ex);
+  const anySuggested = ex.sets_log.some((s) => s.prefilled && !s.done);
 
   return (
     <div className={cn('rounded-2xl border transition-colors', ex.done ? 'bg-brand/[0.07] border-brand/30' : 'bg-ink-900 border-ink-700/60')} data-testid="exercise-card">
@@ -99,8 +100,16 @@ export function ExerciseCard({
         <CheckBox checked={ex.done} onChange={toggleExercise} label={`Concluir ${ex.name}`} />
         <div className="flex-1 min-w-0">
           <div className={cn('font-semibold leading-tight', ex.done && 'text-ink-400 line-through decoration-ink-400/50')}>{ex.name}</div>
+          <div className="mt-0.5 text-[13px] font-medium leading-snug text-ink-100/80" data-testid="exercise-prescription">
+            {rx}
+            {sug && <span className="font-normal text-ink-400"> · {sug}</span>}
+          </div>
+          {rest && (
+            <div className="text-xs text-ink-400" data-testid="exercise-rest">
+              {rest}
+            </div>
+          )}
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-400">
-            <span className="font-medium text-ink-100/80">{prescription(ex)}</span>
             {ex.kind !== 'cardio' && lastTop?.weight ? (
               <span>
                 Última: {fmtNum(lastTop.weight, 2)} kg{perSide ? '/lado' : ''}
@@ -126,10 +135,9 @@ export function ExerciseCard({
           <div className="flex flex-wrap gap-1.5 mb-3 text-[11px]">
             <span className="rounded-full bg-ink-800 px-2 py-0.5 text-ink-400">{KIND_LABEL[ex.kind]}</span>
             {ex.kind === 'strength' && <span className="rounded-full bg-ink-800 px-2 py-0.5 text-ink-400">{EQUIP_LABEL[ex.equipment]}</span>}
-            {ex.unilateral && <span className="rounded-full bg-ink-800 px-2 py-0.5 text-ink-400">Unilateral</span>}
+            {ex.unilateral && <span className="rounded-full bg-ink-800 px-2 py-0.5 text-ink-400">{ex.sideUnit ? `Unilateral · por ${ex.sideUnit}` : 'Unilateral'}</span>}
             {perSide && <span className="rounded-full bg-ink-800 px-2 py-0.5 text-ink-400">Carga por lado</span>}
             {ex.muscleGroup && <span className="rounded-full bg-ink-800 px-2 py-0.5 text-ink-400">{ex.muscleGroup}</span>}
-            {ex.restSec !== null && <span className="rounded-full bg-ink-800 px-2 py-0.5 text-ink-400">Descanso {ex.restSec}s</span>}
           </div>
           {ex.notes && <p className="mb-3 text-xs text-ink-400 italic">{ex.notes}</p>}
 
@@ -140,7 +148,10 @@ export function ExerciseCard({
               <div className={cn('grid gap-2 text-[11px] font-semibold uppercase text-ink-400 px-1 mb-1', gridCols(ex))}>
                 <span>Série</span>
                 <span className="text-center">{ex.kind === 'strength' ? `Kg${perSide ? '/lado' : ''}` : 'Carga+'}</span>
-                <span className="text-center">{timeMode ? 'Seg' : 'Reps'}</span>
+                <span className="text-center">
+                  {timeMode ? 'Seg' : 'Reps'}
+                  {ex.sideUnit ? <span className="normal-case font-normal">/{ex.sideUnit}</span> : null}
+                </span>
                 {ex.kind === 'strength' && <span className="text-center">RIR</span>}
                 <span className="text-center">✓</span>
               </div>
@@ -150,14 +161,14 @@ export function ExerciseCard({
                     <span className={cn('grid place-items-center w-8 h-8 rounded-lg text-sm font-bold', s.done ? 'bg-brand text-black' : 'bg-ink-800 text-ink-400')}>
                       {s.isPR ? <Trophy size={14} /> : i + 1}
                     </span>
-                    <NumField label={`Carga série ${i + 1}`} value={s.weight} onChange={(v) => setSet(i, { weight: v })} placeholder={ex.equipment === 'bodyweight' || ex.kind !== 'strength' ? 'PC' : 'kg'} />
+                    <NumField label={`Carga série ${i + 1}`} value={s.weight} muted={!!s.prefilled && !s.done} onChange={(v) => setSet(i, { weight: v })} placeholder={ex.equipment === 'bodyweight' || ex.kind !== 'strength' ? 'PC' : 'kg'} />
                     {timeMode ? (
-                      <TimedField value={s.durationSec} target={ex.durationSec ?? 30} onChange={(v) => setSet(i, { durationSec: v })} onFinish={(sec) => {
+                      <TimedField value={s.durationSec} muted={!!s.prefilled && !s.done} target={ex.durationSec ?? 30} onChange={(v) => setSet(i, { durationSec: v })} onFinish={(sec) => {
                         setSet(i, { durationSec: sec, done: true, doneAt: Date.now() });
                         if (settings.autoStartTimer) restTimer.start(ex.restSec ?? settings.defaultRestSec, ex.name);
                       }} />
                     ) : (
-                      <NumField label={`Repetições série ${i + 1}`} value={s.reps} onChange={(v) => setSet(i, { reps: v === null ? null : Math.round(v) })} decimal={false} placeholder={ex.repsMax ? String(ex.repsMax) : 'reps'} />
+                      <NumField label={`Repetições série ${i + 1}`} value={s.reps} onChange={(v) => setSet(i, { reps: v === null ? null : Math.round(v) })} decimal={false} muted={!!s.prefilled && !s.done} placeholder={repsPlaceholder ? String(repsPlaceholder) : 'reps'} />
                     )}
                     {ex.kind === 'strength' && <NumField label={`RIR série ${i + 1}`} value={s.rir} onChange={(v) => setSet(i, { rir: v === null ? null : Math.round(v) })} decimal={false} placeholder="–" />}
                     <div className="grid place-items-center">
@@ -166,6 +177,11 @@ export function ExerciseCard({
                   </div>
                 ))}
               </div>
+              {anySuggested && (
+                <p className="mt-1.5 px-1 text-[11px] text-ink-400" data-testid="suggested-hint">
+                  Valores em cinza são sugestões{ex.sets_log.some((s) => s.prefilled && s.weight !== null) ? ' (última sessão / ficha)' : ' da ficha'}. Ajuste se precisar e marque ✓ ao concluir — só séries marcadas contam como realizadas.
+                </p>
+              )}
               <div className="mt-2 flex gap-2">
                 <button
                   className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-ink-800 border border-ink-700 py-2 text-xs font-semibold text-ink-400"
@@ -256,7 +272,7 @@ function gridCols(ex: SessionExercise) {
   return ex.kind === 'strength' ? 'grid-cols-[2rem_1fr_1fr_0.7fr_2.5rem]' : 'grid-cols-[2rem_1fr_1fr_2.5rem]';
 }
 
-function TimedField({ value, target, onChange, onFinish }: { value: number | null; target: number; onChange: (v: number | null) => void; onFinish: (sec: number) => void }) {
+function TimedField({ value, target, onChange, onFinish, muted }: { value: number | null; target: number; onChange: (v: number | null) => void; onFinish: (sec: number) => void; muted?: boolean }) {
   const sw = useStopwatch();
   const beeped = useRef(false);
   useEffect(() => {
@@ -283,7 +299,7 @@ function TimedField({ value, target, onChange, onFinish }: { value: number | nul
     );
   return (
     <div className="flex gap-1">
-      <NumField className="flex-1" label="Segundos" value={value} onChange={onChange} decimal={false} placeholder={String(target)} />
+      <NumField className="flex-1" label="Segundos" value={value} muted={muted} onChange={onChange} decimal={false} placeholder={String(target)} />
       <button
         className="grid place-items-center w-9 rounded-xl bg-ink-800 border border-ink-700 text-brand"
         aria-label="Iniciar cronômetro"

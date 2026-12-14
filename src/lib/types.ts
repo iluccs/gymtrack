@@ -44,10 +44,20 @@ export interface ExerciseTemplate {
   sets: number | null; // null = não identificado
   repsMin: number | null;
   repsMax: number | null;
-  durationSec: number | null; // para prancha, aeróbico etc.
+  /** Repetições sugeridas pela ficha (usadas para pré-preencher o campo REPS). Ausente em fichas antigas. */
+  repsSuggested?: number | null;
+  durationSec: number | null; // para prancha, aeróbico etc. (mínimo da faixa)
+  /** Limite superior da faixa de duração (ex.: prancha 30–45 s). Ausente em fichas antigas. */
+  durationMaxSec?: number | null;
+  /** Unidade de lado quando as repetições/tempo são por lado (exercícios unilaterais). */
+  sideUnit?: SideUnit | null;
   restSec: number | null;
   notes: string;
+  /** Identificador do exercício no arquivo de origem (ex.: "A01"), usado para atualizar a ficha sem duplicar. */
+  sourceId?: string | null;
 }
+
+export type SideUnit = 'lado' | 'perna' | 'braço';
 
 export interface Program extends SyncMeta {
   name: string;
@@ -78,6 +88,12 @@ export interface SetEntry {
   done: boolean;
   doneAt?: number;
   isPR?: boolean;
+  /**
+   * true = carga/reps/tempo vieram da ficha ou da sessão anterior e ainda não foram
+   * confirmados (editados ou marcados como feitos). Séries não concluídas nunca contam
+   * como desempenho realizado, com ou sem esta marcação.
+   */
+  prefilled?: boolean;
 }
 
 export interface CardioEntry {

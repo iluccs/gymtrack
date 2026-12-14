@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "nome": "Ficha de exemplo",
+  "frequencia_semanal": 3,
+  "fuso_horario": "America/Sao_Paulo",
+  "dias": [
+    {
+      "dia_semana": "segunda-feira",
+      "dia_iso": 1,
+      "codigo": "A",
+      "nome": "Peito e ombros",
+      "descanso": false,
+      "exercicios": [
+        { "id": "A01", "ordem": 1, "nome": "Supino reto com halteres", "categoria": "musculação", "series": 3, "repeticoes_min": 8, "repeticoes_max": 10, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 120, "carga_kg": null, "observacoes": "Carga por halter", "repeticoes_sugeridas": 10 },
+        { "id": "A02", "ordem": 2, "nome": "Supino inclinado com halteres", "categoria": "musculação", "series": 3, "repeticoes_min": 8, "repeticoes_max": 12, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 120, "carga_kg": null, "observacoes": "Carga por halter", "repeticoes_sugeridas": 10 },
+        { "id": "A03", "ordem": 3, "nome": "Crucifixo na máquina", "categoria": "musculação", "series": 2, "repeticoes_min": 12, "repeticoes_max": 15, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 60, "carga_kg": null, "observacoes": "", "repeticoes_sugeridas": 15 },
+        { "id": "A04", "ordem": 4, "nome": "Prancha frontal", "categoria": "core", "series": 3, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 30, "duracao_max_segundos": 45, "descanso_segundos": 45, "carga_kg": null, "observacoes": "30–45 segundos por série", "repeticoes_sugeridas": null },
+        { "id": "A05", "ordem": 5, "nome": "Caminhada inclinada", "categoria": "aeróbico", "series": null, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 600, "duracao_max_segundos": 600, "descanso_segundos": null, "carga_kg": null, "observacoes": "Leve a moderado", "repeticoes_sugeridas": null }
+      ]
+    },
+    {
+      "dia_semana": "terça-feira",
+      "dia_iso": 2,
+      "codigo": "B",
+      "nome": "Glúteos e posteriores",
+      "descanso": false,
+      "exercicios": [
+        { "id": "B01", "ordem": 1, "nome": "Elevação pélvica com halter", "categoria": "musculação", "series": 4, "repeticoes_min": 8, "repeticoes_max": 12, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 150, "carga_kg": null, "observacoes": "Carga total do halter", "repeticoes_sugeridas": 10 },
+        { "id": "B02", "ordem": 2, "nome": "Agachamento búlgaro com halteres", "categoria": "musculação", "series": 3, "repeticoes_min": 10, "repeticoes_max": 10, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 120, "carga_kg": null, "observacoes": "Por perna; Carga por halter", "repeticoes_sugeridas": 10 },
+        { "id": "B03", "ordem": 3, "nome": "Bird dog", "categoria": "core", "series": 2, "repeticoes_min": 10, "repeticoes_max": 10, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 45, "carga_kg": null, "observacoes": "Por lado", "repeticoes_sugeridas": 10 },
+        { "id": "B04", "ordem": 4, "nome": "Bicicleta ergométrica", "categoria": "aeróbico", "series": null, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 480, "duracao_max_segundos": 480, "descanso_segundos": null, "carga_kg": null, "observacoes": "", "repeticoes_sugeridas": null }
+      ]
+    },
+    {
+      "dia_semana": "quarta-feira",
+      "dia_iso": 3,
+      "codigo": "C",
+      "nome": "Costas e core",
+      "descanso": false,
+      "exercicios": [
+        { "id": "C01", "ordem": 1, "nome": "Remada unilateral com halter", "categoria": "musculação", "series": 3, "repeticoes_min": 10, "repeticoes_max": 12, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 90, "carga_kg": null, "observacoes": "Por lado; Carga por halter", "repeticoes_sugeridas": 12 },
+        { "id": "C02", "ordem": 2, "nome": "Farmer’s walk (caminhada com halteres)", "categoria": "core", "series": 3, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 30, "duracao_max_segundos": 30, "descanso_segundos": 60, "carga_kg": null, "observacoes": "Carga por halter", "repeticoes_sugeridas": null },
+        { "id": "C03", "ordem": 3, "nome": "Prancha lateral", "categoria": "core", "series": 2, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 30, "duracao_max_segundos": 30, "descanso_segundos": 45, "carga_kg": null, "observacoes": "Por lado", "repeticoes_sugeridas": null }
+      ]
+    },
+    { "dia_semana": "sábado", "dia_iso": 6, "codigo": "D", "nome": "Descanso", "descanso": true, "exercicios": [] },
+    { "dia_semana": "domingo", "dia_iso": 7, "codigo": "E", "nome": "Descanso", "descanso": true, "exercicios": [] }
+  ]
+}

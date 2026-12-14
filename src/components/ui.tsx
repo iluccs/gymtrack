@@ -75,6 +75,7 @@ export function NumField({
   className,
   label,
   suffix,
+  muted = false,
 }: {
   value: number | null;
   onChange: (v: number | null) => void;
@@ -83,6 +84,8 @@ export function NumField({
   className?: string;
   label: string;
   suffix?: string;
+  /** Valor sugerido (ainda não confirmado): exibido em cinza, mas totalmente editável. */
+  muted?: boolean;
 }) {
   const [text, setText] = useState(value === null ? '' : fmtNum(value, 2).replace(/\./g, ''));
   useEffect(() => {
@@ -96,7 +99,11 @@ export function NumField({
         aria-label={label}
         inputMode={decimal ? 'decimal' : 'numeric'}
         enterKeyHint="next"
-        className="w-full rounded-xl bg-ink-800 border border-ink-700 px-2 py-2.5 text-center font-semibold tabular-nums outline-none focus:border-brand placeholder:text-ink-400/50 placeholder:font-normal"
+        className={cn(
+          'w-full rounded-xl bg-ink-800 border border-ink-700 px-2 py-2.5 text-center tabular-nums outline-none focus:border-brand placeholder:text-ink-400/50 placeholder:font-normal',
+          muted ? 'font-normal text-ink-400' : 'font-semibold',
+        )}
+        data-suggested={muted ? 'true' : undefined}
         value={text}
         placeholder={placeholder}
         onFocus={(e) => e.currentTarget.select()}

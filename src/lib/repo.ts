@@ -9,6 +9,7 @@ import type {
   Settings,
   Workout,
 } from './types';
+import { isTimeBased, suggestedReps } from './prescription';
 import { clone, normalizeName, uid } from './util';
 
 export const PROFILE_ID = 'me';
@@ -93,9 +94,13 @@ export function blankTemplate(partial: Partial<ExerciseTemplate> = {}): Exercise
     sets: 3,
     repsMin: 8,
     repsMax: 12,
+    repsSuggested: null,
     durationSec: null,
+    durationMaxSec: null,
+    sideUnit: null,
     restSec: null,
     notes: '',
+    sourceId: null,
     ...partial,
   };
 }
@@ -188,14 +193,20 @@ function snapshotExercise(t: ExerciseTemplate, last: SessionExercise | null): Se
     t.kind === 'cardio'
       ? []
       : Array.from({ length: Math.max(n, 1) }, (_, i) => {
+          // Preferência: o que foi realizado na última sessão; senão, a sugestão da ficha.
           const ref = lastDone[i] ?? lastDone[lastDone.length - 1];
+          const timeBased = isTimeBased(t);
+          const weight = ref?.weight ?? null;
+          const reps = timeBased ? null : ref?.reps ?? suggestedReps(t);
+          const durationSec = ref?.durationSec ?? t.durationSec ?? null;
           return {
             id: uid(),
-            weight: ref?.weight ?? null,
-            reps: ref?.reps ?? null,
-            durationSec: ref?.durationSec ?? t.durationSec ?? null,
+            weight,
+            reps,
+            durationSec,
             rir: null,
             done: false,
+            prefilled: weight !== null || reps !== null || durationSec !== null,
           };
         });
   return {
@@ -403,5 +414,44 @@ export function progressionHint(t: Pick<ExerciseTemplate, 'equipment' | 'loadMod
 }
 
 export function newSet(prev?: SetEntry): SetEntry {
-  return { id: uid(), weight: prev?.weight ?? null, reps: prev?.reps ?? null, durationSec: prev?.durationSec ?? null, rir: null, done: false };
+  const s: SetEntry = { id: uid(), weight: prev?.weight ?? null, reps: prev?.reps ?? null, durationSec: prev?.durationSec ?? null, rir: null, done: false };
+  return { ...s, prefilled: s.weight !== null || s.reps !== null || s.durationSec !== null };
+}
+
+/** Campos da prescrição copiados da ficha para o registro da sessão (nunca toca no que foi registrado). */
+export const PRESCRIPTION_FIELDS = ['sets', 'repsMin', 'repsMax', 'repsSuggested', 'durationSec', 'durationMaxSec', 'sideUnit', 'restSec', 'unilateral', 'kind'] as const;
+
+/**
+ * Atualiza a prescrição dos exercícios de sessões EM ANDAMENTO a partir da ficha corrigida
+ * e preenche com a sugestão apenas os campos REPS vazios de séries ainda não concluídas.
+ * Sessões finalizadas, séries concluídas, cargas, checkboxes e observações ficam intactos.
+ */
+export async function refreshOpenSessions(workouts: Workout[]): Promise<number> {
+  const byWorkout = new Map(workouts.map((w) => [w.id, w]));
+  const open = (await db.sessions.toArray()).filter((s) => alive(s) && s.status === 'in_progress' && s.workoutId && byWorkout.has(s.workoutId));
+  let changed = 0;
+  for (const s of open) {
+    const tpl = new Map(byWorkout.get(s.workoutId!)!.exercises.map((e) => [e.id, e]));
+    let dirty = false;
+    const exercises = s.exercises.map((ex) => {
+      const t = tpl.get(ex.templateId);
+      if (!t) return ex;
+      // Tipo mudou (ex.: farmer's walk lido antes como aeróbico) e nada foi registrado: recria o bloco de séries.
+      if (t.kind !== ex.kind && !ex.done && !ex.sets_log.some((x) => x.done)) {
+        dirty = true;
+        return { ...snapshotExercise(t, null), id: ex.id, difficulty: ex.difficulty, logNotes: ex.logNotes };
+      }
+      const next = { ...ex } as SessionExercise;
+      for (const k of PRESCRIPTION_FIELDS) (next as unknown as Record<string, unknown>)[k] = t[k] ?? null;
+      const sug = suggestedReps(next);
+      next.sets_log = ex.sets_log.map((st) => (!st.done && st.reps === null && sug !== null ? { ...st, reps: sug, prefilled: true } : st));
+      if (JSON.stringify(next) !== JSON.stringify(ex)) dirty = true;
+      return next;
+    });
+    if (dirty) {
+      await put('sessions', { ...s, exercises });
+      changed++;
+    }
+  }
+  return changed;
 }

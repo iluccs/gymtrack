@@ -4,6 +4,8 @@ import { collectWarnings, parseByFilename, parseText, type ParsedProgram } from 
 import { db, putMany } from '../lib/db';
 import { WEEKDAYS_SHORT } from '../lib/dates';
 import { alive } from '../lib/db';
+import { getActiveProgramId } from '../lib/repo';
+import { findProgramByName, updateProgramFromParsed } from '../lib/programUpdate';
 import type { Program, Workout } from '../lib/types';
 import { cn, uid } from '../lib/util';
 import { Button, Card, Sheet, toast } from './ui';
@@ -41,11 +43,23 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
   const [source, setSource] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'replace' | 'separate'>('replace');
+  const [mode, setMode] = useState<'update' | 'replace' | 'separate'>('replace');
+  const [target, setTarget] = useState<Program | null>(null);
   const [openW, setOpenW] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  /** Mostra a prévia e escolhe a ficha a atualizar: a de mesmo nome, senão a atual. */
+  const showParsed = async (p: ParsedProgram) => {
+    const same = await findProgramByName(p.name);
+    const activeId = await getActiveProgramId();
+    const t = same ?? (activeId ? (await db.programs.get(activeId)) ?? null : null);
+    setTarget(t);
+    setMode(same ? 'update' : 'replace');
+    setParsed(p);
+  };
+
   const reset = () => {
+    setTarget(null);
     setParsed(null);
     setRawText('');
     setPaste('');
@@ -75,7 +89,7 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
       }
       setRawText(text);
       setSource(`${isPdf ? 'PDF' : (f.name.split('.').pop() ?? 'arquivo').toUpperCase()}: ${f.name}`);
-      setParsed(p);
+      await showParsed(p);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha ao ler o arquivo.');
     } finally {
@@ -100,10 +114,20 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
   const confirm = async () => {
     if (!parsed || !parsed.workouts.length) return;
     setBusy(true);
-    await saveProgram(parsed, hasActive ? mode : 'replace', source || 'Texto colado');
-    setBusy(false);
-    toast('Ficha importada');
-    close();
+    try {
+      if (mode === 'update' && target) {
+        const r = await updateProgramFromParsed(target.id, parsed, source || 'Texto colado');
+        toast(`Ficha atualizada: ${r.exercisesUpdated} exercício(s) corrigido(s)${r.exercisesAdded ? `, ${r.exercisesAdded} novo(s)` : ''}`);
+      } else {
+        await saveProgram(parsed, hasActive ? (mode === 'update' ? 'replace' : mode) : 'replace', source || 'Texto colado');
+        toast('Ficha importada');
+      }
+      close();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Falha ao salvar a ficha.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -157,7 +181,7 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
             onClick={() => {
               setRawText(paste);
               setSource('Texto colado');
-              setParsed(paste.trim().startsWith('{') || paste.trim().startsWith('[') ? parseByFilename('colado.json', paste) : parseText(paste, 'Ficha'));
+              void showParsed(paste.trim().startsWith('{') || paste.trim().startsWith('[') ? parseByFilename('colado.json', paste) : parseText(paste, 'Ficha'));
             }}
             data-testid="parse-paste"
           >
@@ -232,22 +256,26 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
               <textarea className="field text-sm" rows={3} value={parsed.notes} onChange={(e) => setParsed({ ...parsed, notes: e.target.value })} />
             </div>
           )}
-          {hasActive && (
+          {(hasActive || target) && (
             <div className="space-y-2">
               <div className="label">Ao salvar</div>
               {(
                 [
-                  ['replace', 'Usar como ficha atual', 'A ficha atual é arquivada. O histórico continua intacto.'],
+                  ...(target
+                    ? ([['update', `Atualizar "${target.name}"`, 'Corrige séries, repetições, tempos e descansos na ficha existente, sem duplicar. Histórico, cargas e registros são preservados.']] as const)
+                    : []),
+                  ['replace', 'Usar como ficha atual (nova)', 'A ficha atual é arquivada. O histórico continua intacto.'],
                   ['separate', 'Guardar como ficha separada', 'Fica inativa; você pode ativá-la depois.'],
                 ] as const
               ).map(([v, t, d]) => (
-                <button key={v} onClick={() => setMode(v)} className={cn('w-full text-left rounded-xl border p-3', mode === v ? 'border-brand bg-brand/10' : 'border-ink-700 bg-ink-900')}>
+                <button key={v} data-testid={`import-mode-${v}`} onClick={() => setMode(v)} className={cn('w-full text-left rounded-xl border p-3', mode === v ? 'border-brand bg-brand/10' : 'border-ink-700 bg-ink-900')}>
                   <div className="text-sm font-semibold">{t}</div>
                   <div className="text-xs text-ink-400">{d}</div>
                 </button>
               ))}
             </div>
           )}
+          {error && <p className="text-sm text-red-500">{error}</p>}
           <details className="text-xs text-ink-400">
             <summary className="cursor-pointer py-2">Ver texto extraído</summary>
             <pre className="whitespace-pre-wrap rounded-xl bg-ink-900 p-3 max-h-72 overflow-auto">{rawText}</pre>

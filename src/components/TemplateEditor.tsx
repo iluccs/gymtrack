@@ -4,7 +4,7 @@ import { exerciseMissing } from '../import/parser';
 import { guessEquipment, guessKind, guessMuscle, guessUnilateral } from '../import/classify';
 import { WEEKDAYS_SHORT } from '../lib/dates';
 import { blankTemplate } from '../lib/repo';
-import type { Equipment, ExerciseKind, ExerciseTemplate } from '../lib/types';
+import type { Equipment, ExerciseKind, ExerciseTemplate, SideUnit } from '../lib/types';
 import { cn, uid } from '../lib/util';
 import { EQUIP_LABEL, KIND_LABEL, prescription } from './ExerciseCard';
 import { Chip, NumField, Toggle } from './ui';
@@ -108,8 +108,9 @@ export function ExerciseListEditor({ list, onChange, groups }: { list: ExerciseT
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold truncate">{e.name || <span className="text-amber-500">Sem nome</span>}</div>
                   <div className="text-xs text-ink-400">
-                    {prescription(e)} · {KIND_LABEL[e.kind]}
-                    {e.restSec ? ` · ${e.restSec}s` : ''}
+                    {prescription(e)}
+                    {e.repsSuggested && !e.durationSec ? ` (sug. ${e.repsSuggested})` : ''} · {KIND_LABEL[e.kind]}
+                    {e.restSec ? ` · descanso ${e.restSec}s` : ''}
                   </div>
                   {missing.length > 0 && (
                     <div className="mt-0.5 flex items-center gap-1 text-[11px] text-amber-500">
@@ -195,7 +196,7 @@ export function ExerciseFields({ e, onChange }: { e: ExerciseTemplate; onChange:
         </div>
       )}
       {e.kind !== 'cardio' && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-4 gap-2">
           <div>
             <label className="label">Séries</label>
             <NumField label="Séries" value={e.sets} onChange={(v) => set({ sets: v === null ? null : Math.round(v) })} decimal={false} />
@@ -207,6 +208,10 @@ export function ExerciseFields({ e, onChange }: { e: ExerciseTemplate; onChange:
           <div>
             <label className="label">Reps máx.</label>
             <NumField label="Reps máximas" value={e.repsMax} onChange={(v) => set({ repsMax: v === null ? null : Math.round(v) })} decimal={false} />
+          </div>
+          <div>
+            <label className="label">Sugeridas</label>
+            <NumField label="Reps sugeridas" value={e.repsSuggested ?? null} onChange={(v) => set({ repsSuggested: v === null ? null : Math.round(v) })} decimal={false} placeholder={e.repsMax ? String(e.repsMax) : '—'} />
           </div>
         </div>
       )}
@@ -220,17 +225,37 @@ export function ExerciseFields({ e, onChange }: { e: ExerciseTemplate; onChange:
           )}
         </div>
         <div>
+          <label className="label">{e.kind === 'cardio' ? 'Até (min)' : 'Tempo máx. (s)'}</label>
+          {e.kind === 'cardio' ? (
+            <NumField label="Duração máxima em minutos" value={e.durationMaxSec ? Math.round(e.durationMaxSec / 60) : null} onChange={(v) => set({ durationMaxSec: v === null ? null : Math.round(v * 60) })} decimal={false} placeholder="—" />
+          ) : (
+            <NumField label="Tempo máximo por série" value={e.durationMaxSec ?? null} onChange={(v) => set({ durationMaxSec: v === null ? null : Math.round(v) })} decimal={false} placeholder="—" />
+          )}
+        </div>
+        <div>
           <label className="label">Descanso (s)</label>
           <NumField label="Descanso" value={e.restSec} onChange={(v) => set({ restSec: v === null ? null : Math.round(v) })} decimal={false} placeholder="padrão" />
         </div>
-        <div>
-          <label className="label">Grupo</label>
-          <input className="field px-2" value={e.muscleGroup} onChange={(ev) => set({ muscleGroup: ev.target.value })} />
-        </div>
+      </div>
+      <div>
+        <label className="label">Grupo</label>
+        <input className="field px-2" value={e.muscleGroup} onChange={(ev) => set({ muscleGroup: ev.target.value })} />
       </div>
       {e.kind !== 'cardio' && (
         <>
-          <Toggle checked={e.unilateral} onChange={(v) => set({ unilateral: v })} label="Exercício unilateral" />
+          <Toggle checked={e.unilateral} onChange={(v) => set({ unilateral: v, sideUnit: v ? e.sideUnit ?? null : null })} label="Exercício unilateral" />
+          {e.unilateral && (
+            <div>
+              <div className="label">Repetições/tempo contados</div>
+              <div className="flex flex-wrap gap-1.5">
+                {([null, 'lado', 'perna', 'braço'] as (SideUnit | null)[]).map((u) => (
+                  <Chip key={u ?? 'total'} active={(e.sideUnit ?? null) === u} onClick={() => set({ sideUnit: u })}>
+                    {u ? `Por ${u}` : 'No total'}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          )}
           <Toggle
             checked={e.loadMode === 'per_side'}
             onChange={(v) => set({ loadMode: v ? 'per_side' : 'total' })}

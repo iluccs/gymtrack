@@ -14,6 +14,75 @@ async function openHome(page: Page) {
   await expect(page.getByText(/^Olá/)).toBeVisible();
 }
 
+test.describe.serial('RepLog — prescrição de repetições (ficha JSON)', () => {
+  const JSON_PATH = new URL('../fixtures/ficha-exemplo.json', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  let context: BrowserContext;
+  let page: Page;
+  test.beforeAll(async ({ browser }) => {
+    context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+    page = await context.newPage();
+  });
+  test.afterAll(async () => context.close());
+
+  test('importa, exibe faixa, pré-preenche REPS, edita, persiste e reimporta sem duplicar', async () => {
+    await page.clock.setFixedTime(MONDAY);
+    await openHome(page);
+    await page.goto('/#treinos');
+    await page.getByTestId('open-import').click();
+    await page.getByTestId('import-file').setInputFiles(JSON_PATH);
+    await expect(page.getByTestId('import-preview')).toBeVisible();
+    await page.getByTestId('confirm-import').click();
+    await expect(page.getByText('Ficha atual', { exact: true }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Início' }).click();
+    await expect(page.getByTestId('workout-name')).toContainText('Peito e ombros');
+    const supino = page.getByTestId('exercise-card').filter({ hasText: 'Supino reto com halteres' });
+    await expect(supino.getByTestId('exercise-prescription')).toHaveText('3 séries × 8–10 repetições · Sugestão: 10 repetições');
+    await expect(supino.getByTestId('exercise-rest')).toHaveText('Descanso: 120 segundos');
+    const prancha = page.getByTestId('exercise-card').filter({ hasText: 'Prancha frontal' });
+    await expect(prancha.getByTestId('exercise-prescription')).toHaveText('3 séries × 30–45 segundos');
+    await expect(page.getByTestId('exercise-card').filter({ hasText: 'Caminhada inclinada' }).getByTestId('exercise-prescription')).toHaveText('10 minutos');
+
+    // REPS pré-preenchidos com a sugestão (10), marcados como sugeridos
+    await card(page, 'Supino reto com halteres').click();
+    for (let i = 1; i <= 3; i++) {
+      await expect(page.getByLabel(`Repetições série ${i}`)).toHaveValue('10');
+      await expect(page.getByLabel(`Repetições série ${i}`)).toHaveAttribute('data-suggested', 'true');
+    }
+    await expect(page.getByTestId('suggested-hint')).toBeVisible();
+
+    // edição manual + conclusão
+    await page.getByLabel('Carga série 1').fill('20');
+    await page.getByRole('checkbox', { name: 'Concluir série 1' }).click();
+    await page.getByLabel('Fechar cronômetro').click();
+    await page.getByLabel('Repetições série 2').fill('9');
+    await expect(page.getByLabel('Repetições série 2')).not.toHaveAttribute('data-suggested', 'true');
+
+    // fechar e reabrir
+    await page.reload();
+    await card(page, 'Supino reto com halteres').click();
+    await expect(page.getByLabel('Repetições série 1')).toHaveValue('10');
+    await expect(page.getByLabel('Carga série 1')).toHaveValue('20');
+    await expect(page.getByRole('checkbox', { name: 'Concluir série 1' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByLabel('Repetições série 2')).toHaveValue('9');
+    await expect(page.getByLabel('Repetições série 3')).toHaveValue('10');
+
+    // reimportar o mesmo arquivo atualiza a ficha existente (sem duplicar) e preserva o registro
+    await page.goto('/#treinos');
+    await page.getByTestId('open-import').click();
+    await page.getByTestId('import-file').setInputFiles(JSON_PATH);
+    await expect(page.getByTestId('import-mode-update')).toBeVisible();
+    await page.getByTestId('confirm-import').click();
+    await expect(page.getByText(/Ficha atualizada/)).toBeVisible();
+    await expect(page.getByText('Outras fichas')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Início' }).click();
+    await card(page, 'Supino reto com halteres').click();
+    await expect(page.getByLabel('Carga série 1')).toHaveValue('20');
+    await expect(page.getByLabel('Repetições série 2')).toHaveValue('9');
+    await page.screenshot({ path: 'test-results/prescricao.png', fullPage: true });
+  });
+});
+
 test.describe.serial('RepLog — fluxo completo', () => {
   let context: BrowserContext;
   let page: Page;
@@ -149,7 +218,9 @@ test.describe.serial('RepLog — fluxo completo', () => {
     await page.clock.setFixedTime(NEXT_MONDAY);
     await page.goto('/#ajustes');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-backup').click()]);
-    const path = await dl.path();
+    // cópia com extensão .json: no Windows o Chrome não lê o arquivo temporário do download via <input type=file>
+    const path = 'test-results/backup-e2e.json';
+    await dl.saveAs(path);
     const json = JSON.parse(readFileSync(path!, 'utf8'));
     expect(json.app).toBe('RepLog');
     expect(json.data.sessions.length).toBe(2);

@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
-import type { BodyMeasurement, CollectionName, Profile, Program, Session, SyncMeta, Workout } from './types';
+import { sideUnitInText } from './prescription';
+import type { BodyMeasurement, CollectionName, ExerciseTemplate, Profile, Program, Session, SyncMeta, Workout } from './types';
 
 export interface MetaRow {
   key: string;
@@ -24,7 +25,40 @@ class RepLogDB extends Dexie {
       measurements: 'id, date, dirty',
       meta: 'key',
     });
+    // v2: prescrição completa (repetições sugeridas, faixa de duração, repetições por lado).
+    // Mesmo esquema de índices; o upgrade só acrescenta campos novos com valores neutros e deduz
+    // "por lado/perna" das observações. Nada é removido e séries/cargas/checkboxes não são tocados.
+    this.version(2)
+      .stores({
+        profile: 'id, dirty',
+        programs: 'id, active, archived, dirty',
+        workouts: 'id, programId, dirty',
+        sessions: 'id, date, workoutId, status, dirty',
+        measurements: 'id, date, dirty',
+        meta: 'key',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('workouts').toCollection().modify((w: Workout) => {
+          w.exercises = (w.exercises ?? []).map((e) => normalizeTemplate(e));
+        });
+        await tx.table('sessions').toCollection().modify((s: Session) => {
+          s.exercises = (s.exercises ?? []).map((e) => normalizeTemplate(e));
+        });
+      });
   }
+}
+
+/** Completa um exercício gravado por versões antigas com os campos novos da prescrição. */
+export function normalizeTemplate<T extends ExerciseTemplate>(e: T): T {
+  const sideUnit = e.sideUnit ?? sideUnitInText(e.notes ?? '');
+  return {
+    ...e,
+    repsSuggested: e.repsSuggested ?? null,
+    durationMaxSec: e.durationMaxSec ?? null,
+    sideUnit: sideUnit ?? null,
+    unilateral: e.unilateral || !!sideUnit,
+    sourceId: e.sourceId ?? null,
+  };
 }
 
 export const db = new RepLogDB();

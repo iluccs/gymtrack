@@ -6,7 +6,7 @@ import { Button, Card, Empty, Section, Sheet, confirmDialog, toast } from '../co
 import { put, putMany, softDelete } from '../lib/db';
 import { WEEKDAYS_SHORT } from '../lib/dates';
 import { useActiveProgram, useProfile, usePrograms, useWorkoutsOf } from '../lib/hooks';
-import { estimateMinutes } from '../lib/repo';
+import { estimateMinutes, refreshOpenSessions } from '../lib/repo';
 import type { Program, Workout } from '../lib/types';
 import { clone, uid } from '../lib/util';
 
@@ -161,7 +161,9 @@ function WorkoutEditor({ initial, programId, onClose }: { initial: Workout | nul
 
   const save = async () => {
     const base: Workout = initial ?? { id: uid(), updatedAt: 0, programId, name: '', weekdays: [], muscleGroups: [], order: siblings.length, estimatedMin: null, notes: '', exercises: [] };
-    await put('workouts', { ...base, ...d, name: d.name.trim() || 'Treino' });
+    const saved = await put('workouts', { ...base, ...d, name: d.name.trim() || 'Treino' });
+    // a prescrição corrigida também aparece no treino em andamento (sem tocar no que já foi registrado)
+    await refreshOpenSessions([saved]);
     toast('Treino salvo');
     onClose();
   };

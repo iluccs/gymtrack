@@ -3,7 +3,8 @@
 // e é sinalizado na prévia para preenchimento manual.
 
 import { blankTemplate } from '../lib/repo';
-import type { ExerciseKind, ExerciseTemplate } from '../lib/types';
+import { kindFromCategory, sideUnitInText } from '../lib/prescription';
+import type { ExerciseKind, ExerciseTemplate, SideUnit } from '../lib/types';
 import { normalizeName, uid } from '../lib/util';
 import { groupsInText, guessEquipment, guessKind, guessMuscle, guessUnilateral, parseWeekdayToken, weekdaysInText } from './classify';
 
@@ -37,23 +38,51 @@ export interface LineInfo {
   sets: number | null;
   repsMin: number | null;
   repsMax: number | null;
+  repsSuggested?: number | null;
   durationSec: number | null;
+  durationMaxSec?: number | null;
+  sideUnit?: SideUnit | null;
   restSec: number | null;
   notes: string;
   matched: boolean; // encontrou algum padrão numérico de prescrição
+  sourceId?: string | null;
 }
 
 /** Extrai prescrição de uma linha de exercício. Exportada para testes. */
 export function parseExerciseLine(raw: string): LineInfo {
   let line = raw.replace(/\s+/g, ' ').trim();
-  const info: LineInfo = { name: '', sets: null, repsMin: null, repsMax: null, durationSec: null, restSec: null, notes: '', matched: false };
+  let m: RegExpExecArray | null;
+  const info: LineInfo = { name: '', sets: null, repsMin: null, repsMax: null, repsSuggested: null, durationSec: null, durationMaxSec: null, sideUnit: null, restSec: null, notes: '', matched: false };
   const cut: [number, number][] = [];
   const mark = (m: RegExpExecArray | null) => {
     if (m) cut.push([m.index, m.index + m[0].length]);
   };
 
+  // Repetições sugeridas: "sugestão: 10", "reps sugeridas 10", "10 repetições sugeridas", "(sugerido 12)"
+  // Extraídas antes da faixa para não serem confundidas com ela.
+  m = null;
+  for (const re of [
+    /\(?\s*(?:repeti[çc][õo]es|reps?)\s+sugerid[ao]s?\s*[:=]?\s*(\d{1,3})\s*\)?/i,
+    /\(?\s*(\d{1,3})\s*(?:repeti[çc][õo]es|reps?)\s+sugerid[ao]s?\s*\)?/i,
+    /\(?\s*(?:sugest[ãa]o|sugerid[ao]s?|alvo)\s*(?:de\s*)?[:=]?\s*(\d{1,3})\s*(?:repeti[çc][õo]es|reps?)?\s*\)?/i,
+  ]) {
+    m = re.exec(line);
+    if (m) break;
+  }
+  if (m) {
+    info.repsSuggested = Number(m[1]);
+    mark(m);
+  }
+
+  // Lado: "por perna", "cada lado" (mantido no nome só se fizer parte dele, ex.: "Remada unilateral")
+  m = /\b(?:por|cada)\s+(lado|perna|bra[çc]o)\b/i.exec(line);
+  if (m) {
+    info.sideUnit = sideUnitInText(m[0]);
+    mark(m);
+  }
+
   // Descanso: "descanso 60s", "intervalo: 1min", "desc. 90", "60s de descanso", "1'30 de intervalo"
-  let m = new RegExp(`(?:descanso|desc\\.?|intervalo|pausa|rest)\\s*[:=]?\\s*(\\d{1,3})(?:'(\\d{2}))?\\s*(s|seg|segundos|"|min|minutos|')?`, 'i').exec(line);
+  m = new RegExp(`(?:descanso|desc\\.?|intervalo|pausa|rest)\\s*[:=]?\\s*(\\d{1,3})(?:'(\\d{2}))?\\s*(s|seg|segundos|"|min|minutos|')?`, 'i').exec(line);
   if (m) {
     info.restSec = m[2] ? Number(m[1]) * 60 + Number(m[2]) : toSec(Number(m[1]), m[3] ?? 's');
     mark(m);
@@ -74,11 +103,14 @@ export function parseExerciseLine(raw: string): LineInfo {
   strip();
 
   // "3 séries de 8 a 10 repetições" / "3 séries de 10" / "4 séries x 12"
-  m = new RegExp(`(\\d{1,2})\\s*s[ée]ries?\\s*(?:de|x|com)?\\s*${NUM}(?:${RANGE_SEP}${NUM})?\\s*(repeti[çc][õo]es|reps?|rep\\.?|segundos|seg|s|minutos|min)?`, 'i').exec(line);
+  m = new RegExp(`(\\d{1,2})\\s*s[ée]ries?\\s*(?:de|x|×|com)?\\s*${NUM}(?:${RANGE_SEP}${NUM})?\\s*(repeti[çc][õo]es|reps?|rep\\.?|segundos|seg|s|minutos|min)?`, 'i').exec(line);
   if (m) {
     info.sets = Number(m[1]);
     const unit = (m[4] ?? '').toLowerCase();
-    if (/^(s|seg|segundos|min|minutos)$/.test(unit)) info.durationSec = toSec(Number(m[2]), unit);
+    if (/^(s|seg|segundos|min|minutos)$/.test(unit)) {
+      info.durationSec = toSec(Number(m[2]), unit);
+      if (m[3]) info.durationMaxSec = toSec(Number(m[3]), unit);
+    }
     else {
       info.repsMin = Number(m[2]);
       info.repsMax = m[3] ? Number(m[3]) : Number(m[2]);
@@ -93,7 +125,10 @@ export function parseExerciseLine(raw: string): LineInfo {
       info.sets = Number(m[1]);
       const unit = (m[4] ?? '').toLowerCase();
       if (m[5]) info.notes = 'Até a falha';
-      else if (/^(s|seg|segundos|"|min|minutos)$/.test(unit)) info.durationSec = toSec(Number(m[2]), unit === '"' ? 's' : unit);
+      else if (/^(s|seg|segundos|"|min|minutos)$/.test(unit)) {
+        info.durationSec = toSec(Number(m[2]), unit === '"' ? 's' : unit);
+        if (m[3]) info.durationMaxSec = toSec(Number(m[3]), unit === '"' ? 's' : unit);
+      }
       else {
         info.repsMin = Number(m[2]);
         info.repsMax = m[3] ? Number(m[3]) : Number(m[2]);
@@ -210,22 +245,34 @@ function headerName(line: string): string {
   return titleCase(t);
 }
 
-function buildExercise(info: LineInfo, section: ExerciseKind | null, wGroups: string[]): ExerciseTemplate {
-  const kind = guessKind(info.name, section);
+/**
+ * @param explicitKind categoria declarada no arquivo (JSON/CSV). Tem prioridade sobre a
+ * dedução pelo nome — ex.: "Farmer's walk (caminhada…)" é core, não aeróbico.
+ */
+function buildExercise(info: LineInfo, section: ExerciseKind | null, wGroups: string[], explicitKind: ExerciseKind | null = null): ExerciseTemplate {
+  const kind = explicitKind ?? guessKind(info.name, section);
   const equipment = guessEquipment(info.name);
+  const notesN = normalizeName(info.notes);
+  const sideUnit = info.sideUnit ?? sideUnitInText(info.notes);
+  const loadMode = /\bcarga total\b/.test(notesN) ? 'total' : equipment === 'dumbbell' || /\bcarga por (halter|lado)\b/.test(notesN) ? 'per_side' : 'total';
+  const timeBased = kind === 'cardio' || (!!info.durationSec && !info.repsMin);
   const t = blankTemplate({
     name: titleCase(info.name),
     kind,
     equipment,
-    unilateral: guessUnilateral(info.name),
-    loadMode: equipment === 'dumbbell' ? 'per_side' : 'total',
+    unilateral: !!sideUnit || guessUnilateral(info.name),
+    loadMode,
     muscleGroup: guessMuscle(info.name, kind, wGroups.length === 1 ? wGroups[0] : ''),
     sets: info.sets,
     repsMin: info.repsMin,
     repsMax: info.repsMax,
+    repsSuggested: timeBased ? null : info.repsSuggested ?? null,
     durationSec: info.durationSec,
+    durationMaxSec: info.durationSec && info.durationMaxSec && info.durationMaxSec > info.durationSec ? info.durationMaxSec : null,
+    sideUnit: sideUnit ?? null,
     restSec: info.restSec,
     notes: info.notes,
+    sourceId: info.sourceId ?? null,
   });
   if (kind === 'cardio') {
     t.sets = info.sets;
@@ -382,13 +429,19 @@ const COLS: Record<string, RegExp> = {
   day: /^(dia|dias|dia da semana|dia semana|dias da semana)$/,
   workout: /^(treino|divisao|ficha|rotina|nome do treino)$/,
   group: /^(grupo|grupos|grupo muscular|grupos musculares|musculo|musculos)$/,
-  exercise: /^(exercicio|exercicios|nome|atividade)$/,
-  sets: /^(series|serie|sets|sx)$/,
-  reps: /^(repeticoes|repeticao|reps|rep)$/,
-  rest: /^(descanso|intervalo|descanso s|descanso seg|rest)$/,
-  duration: /^(duracao|tempo|minutos|duracao min|tempo min)$/,
+  exercise: /^(exercicio|exercicios|nome|atividade|nome do exercicio)$/,
+  sets: /^(series|serie|sets|sx|quantidade de series)$/,
+  reps: /^(repeticoes|repeticao|reps|rep|faixa de repeticoes)$/,
+  repsMin: /^(repeticoes min|repeticoes minimas|repeticao minima|reps min|rep min|min reps|reps minimas)$/,
+  repsMax: /^(repeticoes max|repeticoes maximas|repeticao maxima|reps max|rep max|max reps|reps maximas)$/,
+  repsSuggested: /^(repeticoes sugeridas|repeticao sugerida|reps sugeridas|rep sugerida|sugestao|sugeridas|repeticoes alvo|reps alvo|alvo)$/,
+  rest: /^(descanso|intervalo|descanso s|descanso seg|descanso segundos|intervalo segundos|rest|rest sec)$/,
+  duration: /^(duracao|tempo|minutos|duracao min|tempo min|duracao minutos)$/,
+  durationSecs: /^(duracao s|duracao seg|duracao segundos|tempo s|tempo seg|tempo segundos|segundos)$/,
+  durationMax: /^(duracao max|duracao maxima|duracao max segundos|duracao max s|tempo max|tempo maximo)$/,
   kind: /^(tipo|categoria)$/,
   notes: /^(observacoes|observacao|obs|notas)$/,
+  id: /^(id|codigo exercicio)$/,
 };
 
 function parseReps(v: string): [number | null, number | null, string] {
@@ -432,23 +485,39 @@ export function parseCSV(text: string, sourceName = 'Ficha CSV'): ParsedProgram 
       prog.workouts.push(w);
     }
     for (const g of groupsInText(get(row, 'group'))) if (!w.muscleGroups.includes(g)) w.muscleGroups.push(g);
-    const [rMin, rMax, note] = parseReps(get(row, 'reps'));
+    let [rMin, rMax, note] = parseReps(get(row, 'reps'));
     const setsN = parseInt(get(row, 'sets'), 10);
-    const kindTxt = normalizeName(get(row, 'kind'));
-    const section: ExerciseKind | null = /aerob|cardio/.test(kindTxt) ? 'cardio' : /core/.test(kindTxt) ? 'core' : /abd/.test(kindTxt) ? 'abs' : null;
+    const explicitKind = kindFromCategory(get(row, 'kind'));
     const repsCell = get(row, 'reps');
     const repsIsTime = /\d\s*(s|seg|min)/i.test(repsCell);
+    if (repsIsTime) [rMin, rMax] = [null, null];
+    const cellNum = (k: string) => numOrNull(get(row, k));
+    if (cellNum('repsMin') !== null) rMin = cellNum('repsMin');
+    if (cellNum('repsMax') !== null) rMax = cellNum('repsMax');
+    const durationSec = get(row, 'durationSecs')
+      ? parseSecs(get(row, 'durationSecs'), 's')
+      : get(row, 'duration')
+        ? parseSecs(get(row, 'duration'), 'min')
+        : repsIsTime
+          ? parseSecs(repsCell, 's')
+          : null;
+    const repsTimeMax = repsIsTime ? /\d+\s*(?:a|-|–|\/|~)\s*(\d+)/.exec(repsCell) : null;
+    const notes = [note, get(row, 'notes')].filter(Boolean).join('; ');
     const info: LineInfo = {
       name,
       sets: Number.isFinite(setsN) ? setsN : null,
-      repsMin: repsIsTime ? null : rMin,
-      repsMax: repsIsTime ? null : rMax,
-      durationSec: get(row, 'duration') ? parseSecs(get(row, 'duration'), 'min') : repsIsTime ? parseSecs(repsCell, 's') : null,
+      repsMin: rMin,
+      repsMax: rMax ?? rMin,
+      repsSuggested: cellNum('repsSuggested'),
+      durationSec,
+      durationMaxSec: get(row, 'durationMax') ? parseSecs(get(row, 'durationMax'), 's') : repsTimeMax ? parseSecs(`${repsTimeMax[1]}${/min/i.test(repsCell) ? 'min' : 's'}`, 's') : null,
       restSec: get(row, 'rest') ? parseSecs(get(row, 'rest'), 's') : null,
-      notes: [note, get(row, 'notes')].filter(Boolean).join('; '),
+      notes,
+      sideUnit: sideUnitInText(`${notes} ${repsCell}`),
       matched: true,
+      sourceId: get(row, 'id') || null,
     };
-    const ex = buildExercise(info, section, w.muscleGroups);
+    const ex = buildExercise(info, null, w.muscleGroups, explicitKind);
     const grp = get(row, 'group');
     if (grp && groupsInText(grp).length === 1 && ex.kind === 'strength') ex.muscleGroup = groupsInText(grp)[0];
     w.exercises.push(ex);
@@ -480,34 +549,60 @@ export function parseJSON(text: string, sourceName = 'Ficha JSON'): ParsedProgra
   const ws = (root.workouts ?? root.treinos ?? root.dias ?? []) as AnyObj[];
   const prog: ParsedProgram = { name: str(root.name ?? root.nome) || sourceName, notes: str(root.notes ?? root.observacoes), workouts: [], warnings: [] };
   for (const w of Array.isArray(ws) ? ws : []) {
+    if (!w || typeof w !== 'object') continue;
     const name = str(w.name ?? w.nome ?? w.treino) || `Treino ${prog.workouts.length + 1}`;
-    const rawDays = (w.weekdays ?? w.dias ?? w.days ?? w.dia ?? []) as unknown;
-    const days = (Array.isArray(rawDays) ? rawDays : [rawDays])
+    const rawDays = (w.weekdays ?? w.dias ?? w.days ?? w.dia ?? w.dia_semana ?? w.diaSemana ?? []) as unknown;
+    let days = (Array.isArray(rawDays) ? rawDays : [rawDays])
       .flatMap((d) => (typeof d === 'number' ? [parseWeekdayToken(d)] : weekdaysInText(str(d))))
       .filter((d): d is number => d !== null);
+    // dia_iso: 1 = segunda … 7 = domingo (ISO 8601)
+    const iso = numOrNull(w.dia_iso ?? w.diaIso ?? w.iso_weekday);
+    if (!days.length && iso !== null && iso >= 1 && iso <= 7) days = [iso - 1];
     const groupsRaw = (w.muscleGroups ?? w.grupos ?? w.grupo ?? []) as unknown;
     const groups = Array.isArray(groupsRaw) ? groupsRaw.map(str).filter(Boolean) : groupsInText(str(groupsRaw));
     const pw: ParsedWorkout = { key: uid(), name, weekdays: [...new Set(days)], muscleGroups: groups, notes: str(w.notes ?? w.observacoes), exercises: [] };
     for (const e of ((w.exercises ?? w.exercicios ?? []) as AnyObj[]) ?? []) {
+      if (!e || typeof e !== 'object') continue;
       const ename = str(e.name ?? e.nome ?? e.exercicio);
       if (!ename) continue;
-      let rMin = numOrNull(e.repsMin), rMax = numOrNull(e.repsMax), note = '';
-      if (rMin === null && (e.reps ?? e.repeticoes) !== undefined) [rMin, rMax, note] = parseReps(str(e.reps ?? e.repeticoes));
-      const kindRaw = str(e.kind ?? e.tipo);
-      const section: ExerciseKind | null = ['strength', 'abs', 'core', 'cardio'].includes(kindRaw) ? (kindRaw as ExerciseKind) : /aerob|cardio/i.test(kindRaw) ? 'cardio' : /core/i.test(kindRaw) ? 'core' : /abd/i.test(kindRaw) ? 'abs' : null;
-      const restRaw = e.restSec ?? e.descanso ?? e.rest;
-      const durRaw = e.durationSec ?? e.duracao ?? e.tempo;
+      const pick = (...keys: string[]) => {
+        for (const k of keys) if (e[k] !== undefined && e[k] !== null && e[k] !== '') return e[k];
+        return undefined;
+      };
+      let rMin = numOrNull(pick('repsMin', 'reps_min', 'repeticoes_min', 'repeticoes_minimas', 'rep_min', 'min_reps'));
+      let rMax = numOrNull(pick('repsMax', 'reps_max', 'repeticoes_max', 'repeticoes_maximas', 'rep_max', 'max_reps'));
+      let note = '';
+      const repsTxt = pick('reps', 'repeticoes', 'faixa_repeticoes');
+      let repsTxtIsTime = false;
+      if (rMin === null && repsTxt !== undefined) {
+        repsTxtIsTime = typeof repsTxt === 'string' && /\d\s*(s|seg|min)/i.test(repsTxt);
+        if (!repsTxtIsTime) [rMin, rMax, note] = parseReps(str(repsTxt));
+      }
+      const explicitKind = kindFromCategory(str(pick('kind', 'tipo', 'categoria', 'category')));
+      // `descanso` também é usado (como booleano) para dias de descanso: só vale se for número/texto
+      const restRaw = pick('restSec', 'rest_sec', 'descanso_segundos', 'descanso_s', 'intervalo_segundos', 'rest', 'intervalo', 'descanso');
+      const durSecRaw = pick('durationSec', 'duration_sec', 'duracao_segundos', 'duracao_s', 'tempo_segundos');
+      const durMinRaw = pick('duracao_minutos', 'duracao_min', 'tempo_minutos', 'durationMin');
+      const durTxtRaw = pick('duracao', 'tempo', 'duration') ?? (repsTxtIsTime ? repsTxt : undefined);
+      const durMaxSecRaw = pick('durationMaxSec', 'duration_max_sec', 'duracao_max_segundos', 'duracao_maxima_segundos', 'tempo_max_segundos');
+      const durMaxMinRaw = pick('duracao_max_minutos', 'duracao_maxima_minutos');
+      const asSecs = (v: unknown, unit: 's' | 'min') => (typeof v === 'boolean' || v === undefined ? null : typeof v === 'number' ? (unit === 'min' ? Math.round(v * 60) : v) : parseSecs(str(v), unit));
+      const notes = [note, str(e.notes ?? e.observacoes ?? e.obs)].filter(Boolean).join('; ');
       const info: LineInfo = {
         name: ename,
-        sets: numOrNull(e.sets ?? e.series),
+        sets: numOrNull(pick('sets', 'series', 'quantidade_series')),
         repsMin: rMin,
         repsMax: rMax ?? rMin,
-        durationSec: durRaw === undefined ? null : typeof durRaw === 'number' ? durRaw : parseSecs(str(durRaw), 's'),
-        restSec: restRaw === undefined ? null : typeof restRaw === 'number' ? restRaw : parseSecs(str(restRaw), 's'),
-        notes: [note, str(e.notes ?? e.observacoes ?? e.obs)].filter(Boolean).join('; '),
+        repsSuggested: numOrNull(pick('repsSuggested', 'reps_suggested', 'repeticoes_sugeridas', 'reps_sugeridas', 'repeticoes_alvo', 'sugestao_repeticoes')),
+        durationSec: asSecs(durSecRaw, 's') ?? asSecs(durMinRaw, 'min') ?? asSecs(durTxtRaw, 's'),
+        durationMaxSec: asSecs(durMaxSecRaw, 's') ?? asSecs(durMaxMinRaw, 'min'),
+        restSec: asSecs(restRaw, 's'),
+        notes,
+        sideUnit: typeof e.sideUnit === 'string' ? sideUnitInText(`por ${e.sideUnit}`) : sideUnitInText(notes),
         matched: true,
+        sourceId: str(e.id ?? e.codigo) || null,
       };
-      const ex = buildExercise(info, section, pw.muscleGroups);
+      const ex = buildExercise(info, null, pw.muscleGroups, explicitKind);
       if (e.muscleGroup || e.grupo) ex.muscleGroup = str(e.muscleGroup ?? e.grupo);
       if (['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'other'].includes(str(e.equipment))) ex.equipment = str(e.equipment) as ExerciseTemplate['equipment'];
       if (typeof e.unilateral === 'boolean') ex.unilateral = e.unilateral;

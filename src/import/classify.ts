@@ -4,7 +4,7 @@ import { normalizeName } from '../lib/util';
 const has = (s: string, re: RegExp) => re.test(normalizeName(s));
 
 export function guessKind(name: string, section: ExerciseKind | null = null): ExerciseKind {
-  if (has(name, /\b(prancha|plank|dead ?bug|bird ?dog|perdigueiro|pallof|hollow|roda abdominal|ab wheel|superman|core)\b/)) return 'core';
+  if (has(name, /\b(prancha|plank|dead ?bug|bird ?dog|perdigueiro|pallof|hollow|roda abdominal|ab wheel|superman|core|farmer s walk|farmers walk|farmer walk|carregamento|suitcase carry)\b/)) return 'core';
   if (has(name, /\b(abdominal|abdomen|abdominais|crunch|infra|supra|obliquo|obliquos|canivete|elevacao de pernas|abs)\b/)) return 'abs';
   if (has(name, /\b(esteira|bike|bicicleta|eliptico|caminhada|corrida|escada|transport|aerobico|cardio|spinning|hiit|pular corda|remo ergometro|ergometrica)\b/)) return 'cardio';
   return section ?? 'strength';

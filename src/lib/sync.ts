@@ -8,10 +8,10 @@
 //      apenas se o registro não foi alterado durante o envio.
 // IDs são UUIDs gerados no cliente, então reenvios nunca duplicam registros.
 
-import { COLLECTIONS, db, getMeta, onLocalWrite, setMeta, table } from './db';
+import { COLLECTIONS, db, getMeta, normalizeTemplate, onLocalWrite, setMeta, table } from './db';
 import { ensureProfile } from './repo';
 import { supabase } from './supabase';
-import type { CollectionName, SyncMeta } from './types';
+import type { CollectionName, ExerciseTemplate, SyncMeta } from './types';
 
 export type SyncState = 'local' | 'signed_out' | 'idle' | 'syncing' | 'offline' | 'error';
 
@@ -93,7 +93,11 @@ export async function applyRemote(row: Pick<RemoteRow, 'id' | 'collection' | 'da
   const local = await t.get(row.id);
   if (local && local.dirty && local.updatedAt > row.updated_at) return false;
   if (local && !local.dirty && local.updatedAt >= row.updated_at && !!local.deleted === row.deleted) return false;
-  await t.put({ ...(row.data as object), id: row.id, updatedAt: row.updated_at, deleted: row.deleted ? 1 : 0, dirty: 0 } as never);
+  let data = row.data as Record<string, unknown>;
+  // registros gravados por versões antigas do app recebem os campos novos da prescrição
+  if ((row.collection === 'workouts' || row.collection === 'sessions') && Array.isArray(data.exercises))
+    data = { ...data, exercises: (data.exercises as ExerciseTemplate[]).map((e) => normalizeTemplate(e)) };
+  await t.put({ ...data, id: row.id, updatedAt: row.updated_at, deleted: row.deleted ? 1 : 0, dirty: 0 } as never);
   return true;
 }
 
