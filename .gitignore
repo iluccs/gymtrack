@@ -6,3 +6,8 @@ dev-dist
 test-results
 playwright-report
 *.log
+
+# Screenshots do redesign: só a largura de referência (390px) é versionada
+docs/redesign/after/*
+!docs/redesign/after/390-*
+!docs/redesign/after/webkit-390-*

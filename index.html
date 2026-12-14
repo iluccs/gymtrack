@@ -2,15 +2,24 @@
 <html lang="pt-BR" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
-    <meta name="theme-color" content="#0a0a0a" />
+    <!-- Sem maximum-scale: o zoom por pinça continua disponível (acessibilidade). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101113" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="GymTrack — registro pessoal de treinos de musculação." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="RepLog" />
+    <meta name="apple-mobile-web-app-title" content="GymTrack" />
+    <meta name="application-name" content="GymTrack" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>RepLog</title>
+    <title>GymTrack</title>
+    <style>
+      /* Evita flash branco antes do CSS carregar. */
+      html { background: #101113; }
+      html:not(.dark) { background: #f5f5f7; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

@@ -39,8 +39,10 @@
       "descanso": false,
       "exercicios": [
         { "id": "C01", "ordem": 1, "nome": "Remada unilateral com halter", "categoria": "musculação", "series": 3, "repeticoes_min": 10, "repeticoes_max": 12, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 90, "carga_kg": null, "observacoes": "Por lado; Carga por halter", "repeticoes_sugeridas": 12 },
-        { "id": "C02", "ordem": 2, "nome": "Farmer’s walk (caminhada com halteres)", "categoria": "core", "series": 3, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 30, "duracao_max_segundos": 30, "descanso_segundos": 60, "carga_kg": null, "observacoes": "Carga por halter", "repeticoes_sugeridas": null },
-        { "id": "C03", "ordem": 3, "nome": "Prancha lateral", "categoria": "core", "series": 2, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 30, "duracao_max_segundos": 30, "descanso_segundos": 45, "carga_kg": null, "observacoes": "Por lado", "repeticoes_sugeridas": null }
+        { "id": "C02", "ordem": 2, "nome": "Puxada alta aberta", "categoria": "musculação", "series": 3, "repeticoes_min": 10, "repeticoes_max": 12, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 90, "carga_kg": null, "observacoes": "", "repeticoes_sugeridas": 12 },
+        { "id": "C03", "ordem": 3, "nome": "Rosca direta com halteres", "categoria": "musculação", "series": 3, "repeticoes_min": 10, "repeticoes_max": 12, "duracao_segundos": null, "duracao_max_segundos": null, "descanso_segundos": 60, "carga_kg": null, "observacoes": "Carga por halter", "repeticoes_sugeridas": 12 },
+        { "id": "C04", "ordem": 4, "nome": "Farmer’s walk (caminhada com halteres)", "categoria": "core", "series": 3, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 30, "duracao_max_segundos": 30, "descanso_segundos": 60, "carga_kg": null, "observacoes": "Carga por halter", "repeticoes_sugeridas": null },
+        { "id": "C05", "ordem": 5, "nome": "Prancha lateral", "categoria": "core", "series": 2, "repeticoes_min": null, "repeticoes_max": null, "duracao_segundos": 30, "duracao_max_segundos": 30, "descanso_segundos": 45, "carga_kg": null, "observacoes": "Por lado", "repeticoes_sugeridas": null }
       ]
     },
     { "dia_semana": "sábado", "dia_iso": 6, "codigo": "D", "nome": "Descanso", "descanso": true, "exercicios": [] },

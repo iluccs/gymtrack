@@ -55,21 +55,21 @@ export function History() {
   return (
     <div className="px-4 pb-6">
       <header className="pt-safe pb-3">
-        <h1 className="font-display text-2xl font-bold">Histórico</h1>
+        <h1 className="mt-3 font-display text-title1 font-bold">Histórico</h1>
       </header>
-      <Card className="p-3">
+      <Card className="p-4">
         <div className="flex items-center justify-between mb-2">
-          <button className="grid place-items-center w-9 h-9 rounded-full active:bg-ink-800" aria-label="Mês anterior" onClick={() => shift(-1)}>
+          <button className="grid place-items-center w-11 h-11 rounded-full active:bg-elevated" aria-label="Mês anterior" onClick={() => shift(-1)}>
             <ChevronLeft size={20} />
           </button>
-          <div className="font-semibold capitalize">
+          <div className="font-semibold text-[16px] capitalize">
             {MONTHS[m0]} {y}
           </div>
-          <button className="grid place-items-center w-9 h-9 rounded-full active:bg-ink-800" aria-label="Próximo mês" onClick={() => shift(1)}>
+          <button className="grid place-items-center w-11 h-11 rounded-full active:bg-elevated" aria-label="Próximo mês" onClick={() => shift(1)}>
             <ChevronRight size={20} />
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-ink-400 mb-1">
+        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-subtle mb-1">
           {WEEKDAYS_SHORT.map((d) => (
             <span key={d}>{d}</span>
           ))}
@@ -83,34 +83,36 @@ export function History() {
               <button
                 key={d}
                 onClick={() => setDate(d)}
+                aria-label={`${Number(d.slice(8))} de ${MONTHS[m0]}, ${STATUS_TXT[status]}`}
+                aria-pressed={d === date}
                 data-status={status}
                 className={cn(
-                  'relative aspect-square rounded-xl text-sm font-semibold tabular-nums grid place-items-center transition',
-                  status === 'done' && 'bg-brand text-black',
-                  status === 'partial' && 'border-2 border-brand text-brand',
-                  status === 'missed' && 'bg-ink-800 text-ink-400',
-                  status === 'rest' && 'text-ink-400/70',
-                  status === 'future' && 'text-ink-400/50',
-                  d === date && 'ring-2 ring-ink-100 ring-offset-2 ring-offset-ink-900',
+                  'relative aspect-square min-h-[40px] rounded-full text-[15px] font-semibold tnum grid place-items-center transition-colors duration-fast',
+                  status === 'done' && 'bg-success text-canvas',
+                  status === 'partial' && 'bg-brand/15 text-brand-text',
+                  status === 'missed' && 'bg-elevated text-muted',
+                  status === 'rest' && 'text-subtle',
+                  status === 'future' && 'text-subtle/70',
+                  d === date && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
                 )}
               >
                 {Number(d.slice(8))}
-                {status === 'rest' && <span className="absolute bottom-1 w-1 h-1 rounded-full bg-ink-400/50" />}
+                {status === 'partial' && <span className="absolute bottom-1 w-1 h-1 rounded-full bg-brand" aria-hidden="true" />}
               </button>
             );
           })}
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-400">
-          <Legend cls="bg-brand" t="Concluído" />
-          <Legend cls="border-2 border-brand" t="Incompleto" />
-          <Legend cls="bg-ink-700" t="Sem registro" />
-          <Legend cls="bg-transparent border border-ink-700 border-dashed" t="Descanso" />
+        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+          <Legend cls="bg-success" t="Concluído" />
+          <Legend cls="bg-brand/40" t="Incompleto" />
+          <Legend cls="bg-elevated" t="Sem registro" />
+          <Legend cls="border border-subtle/50" t="Descanso" />
         </div>
       </Card>
 
       <Section title={formatLong(date)}>
         {daySessions.length === 0 ? (
-          <Card className="p-4 text-sm text-ink-400">{date > today ? 'Data futura.' : workoutForDate(date, workouts) ? 'Nenhum treino registrado neste dia.' : 'Dia de descanso, sem registros.'}</Card>
+          <Card className="p-4 text-[15px] text-muted">{date > today ? 'Data futura.' : workoutForDate(date, workouts) ? 'Nenhum treino registrado neste dia.' : 'Dia de descanso, sem registros.'}</Card>
         ) : (
           <div className="space-y-2">
             {daySessions.map((s) => (
@@ -122,17 +124,17 @@ export function History() {
 
       <Section title="Histórico por exercício">
         <div className="relative mb-2">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className="field pl-9" placeholder="Buscar exercício" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         {filtered.length === 0 ? (
-          <p className="text-sm text-ink-400 px-1">Nenhum exercício registrado ainda.</p>
+          <p className="text-[15px] text-muted px-1">Nenhum exercício registrado ainda.</p>
         ) : (
-          <Card className="divide-y divide-ink-700/60">
+          <Card className="divide-y divide-line">
             {filtered.slice(0, 60).map((e) => (
-              <button key={e.name} className="w-full flex items-center justify-between p-3 text-left active:bg-ink-800" onClick={() => setHistoryOf(e.name)}>
-                <span className="text-sm font-medium">{e.name}</span>
-                <span className="text-xs text-ink-400">{e.count}×</span>
+              <button key={e.name} className="w-full flex min-h-[48px] items-center justify-between px-4 py-2.5 text-left active:bg-elevated" onClick={() => setHistoryOf(e.name)}>
+                <span className="text-[15px]">{e.name}</span>
+                <span className="shrink-0 whitespace-nowrap pl-3 text-[13px] text-muted tnum">{e.count} {e.count === 1 ? 'sessão' : 'sessões'}</span>
               </button>
             ))}
           </Card>
@@ -145,10 +147,12 @@ export function History() {
   );
 }
 
+const STATUS_TXT: Record<string, string> = { done: 'concluído', partial: 'incompleto', missed: 'sem registro', rest: 'descanso', future: 'futuro' };
+
 function Legend({ cls, t }: { cls: string; t: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span className={cn('w-3 h-3 rounded', cls)} /> {t}
+      <span className={cn('w-2.5 h-2.5 rounded-full', cls)} aria-hidden="true" /> {t}
     </span>
   );
 }
@@ -157,21 +161,21 @@ function SessionSummaryCard({ s, onEdit, onExercise }: { s: Session; onEdit: () 
   const p = sessionProgress(s);
   const vol = sessionVolume(s);
   return (
-    <Card className="p-3">
+    <Card className="p-4">
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
-          <div className="font-semibold">{s.workoutName}</div>
-          <div className="text-xs text-ink-400">
+          <div className="font-semibold text-[16px]">{s.workoutName}</div>
+          <div className="text-[13px] text-muted tnum">
             {s.status === 'completed' ? 'Concluído' : 'Incompleto'} · {p.done}/{p.total} exercícios
             {vol > 0 ? ` · ${fmtNum(vol, 0)} kg` : ''}
             {s.finishedAt ? ` · ${formatTime(s.startedAt)}–${formatTime(s.finishedAt)}` : ''}
           </div>
         </div>
-        <button className="p-2 text-ink-400" aria-label="Editar sessão" onClick={onEdit}>
+        <button className="grid place-items-center w-11 h-11 -my-2 text-muted" aria-label="Editar sessão" onClick={onEdit}>
           <Pencil size={16} />
         </button>
         <button
-          className="p-2 text-red-500/80"
+          className="grid place-items-center w-11 h-11 -my-2 text-danger"
           aria-label="Excluir sessão"
           onClick={async () => {
             if (await confirmDialog({ title: 'Excluir esta sessão?', message: `${s.workoutName} — ${formatLong(s.date)}.\nEssa ação não pode ser desfeita (exceto por um backup).`, confirmLabel: 'Excluir', danger: true })) {
@@ -187,11 +191,11 @@ function SessionSummaryCard({ s, onEdit, onExercise }: { s: Session; onEdit: () 
         {s.exercises.map((e) => {
           const ds = doneSets(e);
           return (
-            <button key={e.id} className="w-full flex gap-2 text-left text-xs" onClick={() => onExercise(e.name)}>
-              <span className={cn('mt-0.5 grid place-items-center w-4 h-4 rounded-full shrink-0', e.done ? 'bg-brand text-black' : 'border border-ink-700')}>{e.done && <Check size={10} strokeWidth={3} />}</span>
+            <button key={e.id} className="w-full flex gap-2 py-1 text-left text-[13px] leading-snug" onClick={() => onExercise(e.name)}>
+              <span className={cn('mt-0.5 grid place-items-center w-4 h-4 rounded-[5px] shrink-0', e.done ? 'bg-success text-canvas' : 'border border-subtle/60')} aria-hidden="true">{e.done && <Check size={11} strokeWidth={3} />}</span>
               <span className="flex-1">
                 <span className="font-medium">{e.name}</span>
-                <span className="text-ink-400">
+                <span className="text-muted">
                   {' '}
                   {e.kind === 'cardio'
                     ? e.cardio?.durationMin
@@ -199,13 +203,13 @@ function SessionSummaryCard({ s, onEdit, onExercise }: { s: Session; onEdit: () 
                       : ''
                     : ds.map((x) => `${x.weight ? fmtNum(x.weight, 2) + '×' : ''}${x.reps ?? (x.durationSec ? x.durationSec + 's' : '')}`).join('  ')}
                 </span>
-                {ds.some((x) => x.isPR) && <Trophy size={11} className="inline ml-1 text-brand" />}
+                {ds.some((x) => x.isPR) && <Trophy size={12} className="inline ml-1 text-success" aria-label="recorde pessoal" />}
               </span>
             </button>
           );
         })}
       </div>
-      {s.notes && <p className="mt-2 text-xs text-ink-400 italic">{s.notes}</p>}
+      {s.notes && <p className="mt-2 text-[13px] text-muted italic">{s.notes}</p>}
     </Card>
   );
 }
@@ -233,8 +237,8 @@ function EditSessionSheet({ session, onClose }: { session: Session | null; onClo
     >
       <input className="field mb-3" value={local.workoutName} onChange={(e) => update({ ...local, workoutName: e.target.value })} aria-label="Nome do treino" />
       <SessionView session={local} onChange={update} settings={{ ...profile.settings, autoStartTimer: false }} />
-      <textarea className="field mt-3 text-sm" rows={2} placeholder="Observações da sessão" value={local.notes} onChange={(e) => update({ ...local, notes: e.target.value })} />
-      <p className="mt-2 text-xs text-ink-400">Alterações são salvas automaticamente.</p>
+      <textarea className="field mt-3 text-[15px]" rows={2} placeholder="Observações da sessão" value={local.notes} onChange={(e) => update({ ...local, notes: e.target.value })} />
+      <p className="mt-2 text-[13px] text-muted">Alterações são salvas automaticamente.</p>
     </Sheet>
   );
 }

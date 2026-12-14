@@ -27,8 +27,9 @@ export function WeekdayPicker({ value, onChange }: { value: number[]; onChange: 
           <button
             key={d}
             type="button"
+            aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== i) : [...value, i].sort())}
-            className={cn('rounded-lg py-2 text-[11px] font-bold border', on ? 'bg-brand text-black border-brand' : 'bg-ink-800 text-ink-400 border-ink-700')}
+            className={cn('min-h-[40px] rounded-[10px] text-[12px] font-semibold', on ? 'bg-brand/15 text-brand-text' : 'bg-elevated text-muted')}
           >
             {d}
           </button>
@@ -50,7 +51,7 @@ export function WorkoutFields({ w, onChange }: { w: WorkoutDraft; onChange: (w: 
       <div>
         <label className="label">Dias da semana</label>
         <WeekdayPicker value={w.weekdays} onChange={(weekdays) => onChange({ ...w, weekdays })} />
-        {!w.weekdays.length && <p className="mt-1 text-xs text-amber-500">Sem dia definido: o treino não aparecerá automaticamente na dashboard.</p>}
+        {!w.weekdays.length && <p className="mt-1 text-[13px] text-amber-500">Sem dia definido: o treino não aparecerá automaticamente na dashboard.</p>}
       </div>
       <div className="grid grid-cols-[1fr_7rem] gap-2">
         <div>
@@ -72,7 +73,7 @@ export function WorkoutFields({ w, onChange }: { w: WorkoutDraft; onChange: (w: 
       </div>
       <div>
         <label className="label">Observações</label>
-        <textarea className="field text-sm" rows={2} value={w.notes} onChange={(e) => onChange({ ...w, notes: e.target.value })} />
+        <textarea className="field text-[15px]" rows={2} value={w.notes} onChange={(e) => onChange({ ...w, notes: e.target.value })} />
       </div>
       <ExerciseListEditor list={w.exercises} onChange={(exercises) => onChange({ ...w, exercises })} groups={w.muscleGroups} />
     </div>
@@ -95,19 +96,19 @@ export function ExerciseListEditor({ list, onChange, groups }: { list: ExerciseT
         {list.map((e, i) => {
           const missing = exerciseMissing(e);
           return (
-            <div key={e.id} className={cn('rounded-xl border bg-ink-900', missing.length ? 'border-amber-500/50' : 'border-ink-700/60')}>
+            <div key={e.id} className={cn('rounded-btn border bg-surface', missing.length ? 'border-amber-500/50' : 'border-line')}>
               <div className="flex items-center gap-2 p-2.5" onClick={() => setOpen(open === e.id ? null : e.id)}>
                 <div className="flex flex-col">
-                  <button className="p-1 text-ink-400 disabled:opacity-20" disabled={i === 0} aria-label="Subir" onClick={(ev) => { ev.stopPropagation(); move(i, -1); }}>
+                  <button className="p-1 text-muted disabled:opacity-20" disabled={i === 0} aria-label="Subir" onClick={(ev) => { ev.stopPropagation(); move(i, -1); }}>
                     <ArrowUp size={14} />
                   </button>
-                  <button className="p-1 text-ink-400 disabled:opacity-20" disabled={i === list.length - 1} aria-label="Descer" onClick={(ev) => { ev.stopPropagation(); move(i, 1); }}>
+                  <button className="p-1 text-muted disabled:opacity-20" disabled={i === list.length - 1} aria-label="Descer" onClick={(ev) => { ev.stopPropagation(); move(i, 1); }}>
                     <ArrowDown size={14} />
                   </button>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold truncate">{e.name || <span className="text-amber-500">Sem nome</span>}</div>
-                  <div className="text-xs text-ink-400">
+                  <div className="text-[15px] font-semibold truncate">{e.name || <span className="text-amber-500">Sem nome</span>}</div>
+                  <div className="text-[13px] text-muted">
                     {prescription(e)}
                     {e.repsSuggested && !e.durationSec ? ` (sug. ${e.repsSuggested})` : ''} · {KIND_LABEL[e.kind]}
                     {e.restSec ? ` · descanso ${e.restSec}s` : ''}
@@ -118,16 +119,16 @@ export function ExerciseListEditor({ list, onChange, groups }: { list: ExerciseT
                     </div>
                   )}
                 </div>
-                <ChevronDown size={18} className={cn('text-ink-400 transition-transform', open === e.id && 'rotate-180')} />
+                <ChevronDown size={18} className={cn('text-muted transition-transform', open === e.id && 'rotate-180')} />
               </div>
               {open === e.id && (
-                <div className="border-t border-ink-700/60 p-2.5">
+                <div className="border-t border-line p-2.5">
                   <ExerciseFields e={e} onChange={(x) => onChange(list.map((y, j) => (j === i ? x : y)))} />
                   <div className="mt-2 flex justify-between">
-                    <button className="flex items-center gap-1 text-xs font-semibold text-ink-400 py-2" onClick={() => onChange([...list.slice(0, i + 1), { ...e, id: uid() }, ...list.slice(i + 1)])}>
+                    <button className="flex items-center gap-1 text-[13px] font-semibold text-muted py-2" onClick={() => onChange([...list.slice(0, i + 1), { ...e, id: uid() }, ...list.slice(i + 1)])}>
                       <Copy size={13} /> Duplicar
                     </button>
-                    <button className="flex items-center gap-1 text-xs font-semibold text-red-500 py-2" onClick={() => onChange(list.filter((_, j) => j !== i))}>
+                    <button className="flex items-center gap-1 text-[13px] font-semibold text-danger py-2" onClick={() => onChange(list.filter((_, j) => j !== i))}>
                       <Trash2 size={13} /> Remover
                     </button>
                   </div>
@@ -138,7 +139,7 @@ export function ExerciseListEditor({ list, onChange, groups }: { list: ExerciseT
         })}
       </div>
       <button
-        className="mt-2 w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-ink-700 py-2.5 text-sm font-semibold text-ink-400"
+        className="mt-2 w-full flex items-center justify-center gap-2 rounded-btn border border-dashed border-line py-2.5 text-[15px] font-semibold text-muted"
         onClick={() => {
           const t = blankTemplate({ muscleGroup: groups[0] ?? '' });
           onChange([...list, t]);
@@ -266,7 +267,7 @@ export function ExerciseFields({ e, onChange }: { e: ExerciseTemplate; onChange:
       )}
       <div>
         <label className="label">Observações</label>
-        <input className="field text-sm" value={e.notes} onChange={(ev) => set({ notes: ev.target.value })} />
+        <input className="field text-[15px]" value={e.notes} onChange={(ev) => set({ notes: ev.target.value })} />
       </div>
     </div>
   );

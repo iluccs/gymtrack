@@ -1,65 +1,199 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { exerciseHistory, blankTemplate, templateToSessionExercise } from '../lib/repo';
-import type { ExerciseKind, Session, SessionExercise, Settings } from '../lib/types';
 import { guessEquipment, guessKind, guessMuscle, guessUnilateral } from '../import/classify';
-import { ExerciseCard, KIND_LABEL } from './ExerciseCard';
+import { blankTemplate, exerciseHistory, templateToSessionExercise } from '../lib/repo';
+import type { ExerciseKind, Session, SessionExercise, Settings } from '../lib/types';
+import { ExerciseBody, ExerciseRow, KIND_LABEL, useExerciseLog } from './ExerciseCard';
 import { ExerciseHistorySheet } from './ExerciseHistorySheet';
-import { Button, Chip, NumField, Sheet, confirmDialog } from './ui';
+import { ExerciseScreen } from './ExerciseScreen';
+import { Button, NumField, Segmented, Sheet, confirmDialog } from './ui';
+import { cn } from '../lib/util';
 
-/** Lista de exercícios de uma sessão (checklist + registro de séries). Cada alteração é gravada na hora. */
-export function SessionView({ session, onChange, settings }: { session: Session; onChange: (s: Session) => void; settings: Settings }) {
-  const firstPending = session.exercises.find((e) => !e.done)?.id ?? null;
-  const [expanded, setExpanded] = useState<string | null>(null);
+/**
+ * Lista numerada dos exercícios de uma sessão. Cada alteração é gravada na hora.
+ * mode="screen": tocar abre a tela de execução (Hoje).
+ * mode="inline": tocar expande o exercício na própria lista (edição no Histórico).
+ */
+export function SessionView({
+  session,
+  onChange,
+  settings,
+  mode = 'inline',
+  openIndex,
+  onOpenIndex,
+  onFinish,
+  title,
+}: {
+  title?: string;
+  session: Session;
+  onChange: (s: Session) => void;
+  settings: Settings;
+  mode?: 'screen' | 'inline';
+  openIndex?: number | null;
+  onOpenIndex?: (i: number | null) => void;
+  onFinish?: () => void;
+}) {
+  const [localOpen, setLocalOpen] = useState<number | null>(null);
+  const open = openIndex !== undefined ? openIndex : localOpen;
+  const setOpen = onOpenIndex ?? setLocalOpen;
   const [historyOf, setHistoryOf] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [hideDone, setHideDone] = useState(false);
+  const nextIdx = session.exercises.findIndex((e) => !e.done);
+  const doneCount = session.exercises.filter((e) => e.done).length;
 
-  const setEx = (i: number, ex: SessionExercise) => {
-    const exercises = session.exercises.map((e, j) => (j === i ? ex : e));
-    onChange({ ...session, exercises });
+  const setEx = (i: number, ex: SessionExercise) => onChange({ ...session, exercises: session.exercises.map((e, j) => (j === i ? ex : e)) });
+
+  /** No modo em linha, ao concluir abre o próximo pendente (preferência "Recolher ao concluir"). */
+  const onCompletedInline = (i: number) => {
+    if (!settings.collapseOnComplete) return;
+    const n = session.exercises.findIndex((e, j) => j > i && !e.done);
+    const t = n >= 0 ? n : session.exercises.findIndex((e, j) => j !== i && !e.done);
+    setOpen(t >= 0 ? t : null);
   };
 
-  const onCompleted = (i: number) => {
-    if (!settings.collapseOnComplete) return;
-    const next = session.exercises.find((e, j) => j > i && !e.done) ?? session.exercises.find((e, j) => j !== i && !e.done);
-    setExpanded(next ? next.id : null);
+  const remove = async (i: number) => {
+    const ex = session.exercises[i];
+    if (!(await confirmDialog({ title: `Remover "${ex.name}" desta sessão?`, message: 'A ficha não é alterada; só o registro desta sessão.', confirmLabel: 'Remover', danger: true }))) return;
+    const exercises = session.exercises.filter((_, j) => j !== i);
+    onChange({ ...session, exercises });
+    if (open !== null) setOpen(exercises.length ? Math.min(open, exercises.length - 1) : null);
   };
 
   return (
-    <div className="space-y-2.5">
-      {session.exercises.map((ex, i) => (
-        <ExerciseCard
-          key={ex.id}
-          ex={ex}
-          sessionId={session.id}
-          sessionDate={session.date}
-          expanded={expanded === ex.id}
-          onToggle={() => setExpanded(expanded === ex.id ? null : ex.id)}
-          onChange={(e) => setEx(i, e)}
-          onCompleted={() => onCompleted(i)}
+    <div>
+      {(title || (doneCount > 0 && doneCount < session.exercises.length)) && (
+        <div className={cn('flex items-center justify-between gap-2 px-1 pb-1', title && 'mt-7')}>
+          {title ? <h2 className="font-display text-[17px] font-semibold">{title}</h2> : <span />}
+          {doneCount > 0 && doneCount < session.exercises.length && (
+            <button type="button" className="min-h-[44px] text-footnote font-medium text-muted" onClick={() => setHideDone(!hideDone)} aria-pressed={hideDone}>
+              {hideDone ? `Mostrar concluídos (${doneCount})` : 'Ocultar concluídos'}
+            </button>
+          )}
+        </div>
+      )}
+      {session.exercises.length > 0 ? (
+        <div className="group-list">
+          {session.exercises.map((ex, i) =>
+            hideDone && ex.done ? null : mode === 'inline' ? (
+              <InlineExercise
+                key={ex.id}
+                ex={ex}
+                index={i}
+                next={i === nextIdx}
+                session={session}
+                settings={settings}
+                expanded={open === i}
+                onToggle={() => setOpen(open === i ? null : i)}
+                onChange={(e) => setEx(i, e)}
+                onCompleted={() => onCompletedInline(i)}
+                onRemove={() => remove(i)}
+                onShowHistory={setHistoryOf}
+              />
+            ) : (
+              <ExerciseRow
+                key={ex.id}
+                ex={ex}
+                index={i}
+                next={i === nextIdx && session.status !== 'completed'}
+                sessionId={session.id}
+                sessionDate={session.date}
+                settings={settings}
+                onOpen={() => setOpen(i)}
+                onChange={(e) => setEx(i, e)}
+              />
+            ),
+          )}
+        </div>
+      ) : (
+        <p className="text-[15px] text-muted text-center py-6">Nenhum exercício nesta sessão.</p>
+      )}
+      <button type="button" className="mt-1 flex w-full min-h-[48px] items-center justify-center gap-2 text-[15px] font-semibold text-brand-text" onClick={() => setAdding(true)}>
+        <Plus size={18} /> Adicionar exercício
+      </button>
+
+      {mode === 'screen' && open !== null && session.exercises.length > 0 && (
+        <ExerciseScreen
+          session={session}
+          index={Math.min(open, session.exercises.length - 1)}
+          onIndex={(i) => setOpen(i)}
+          onClose={() => setOpen(null)}
+          onChange={onChange}
+          onFinish={onFinish}
+          onRemove={remove}
           onShowHistory={setHistoryOf}
-          onRemove={async () => {
-            if (await confirmDialog({ title: `Remover "${ex.name}" desta sessão?`, message: 'A ficha não é alterada; só o registro de hoje.', confirmLabel: 'Remover', danger: true }))
-              onChange({ ...session, exercises: session.exercises.filter((_, j) => j !== i) });
-          }}
           settings={settings}
         />
-      ))}
-      {firstPending === null && session.exercises.length === 0 && <p className="text-sm text-ink-400 text-center py-4">Nenhum exercício nesta sessão.</p>}
-      <button className="w-full flex items-center justify-center gap-2 rounded-2xl border border-dashed border-ink-700 py-3 text-sm font-semibold text-ink-400" onClick={() => setAdding(true)}>
-        <Plus size={16} /> Adicionar exercício
-      </button>
+      )}
+
       <AddExerciseSheet
         open={adding}
         onClose={() => setAdding(false)}
-        onAdd={async (ex) => {
+        onAdd={(ex) => {
           onChange({ ...session, exercises: [...session.exercises, ex] });
-          setExpanded(ex.id);
+          setOpen(session.exercises.length);
           setAdding(false);
         }}
       />
       <ExerciseHistorySheet name={historyOf} onClose={() => setHistoryOf(null)} />
     </div>
+  );
+}
+
+function InlineExercise({
+  ex,
+  index,
+  next,
+  session,
+  settings,
+  expanded,
+  onToggle,
+  onChange,
+  onCompleted,
+  onRemove,
+  onShowHistory,
+}: {
+  ex: SessionExercise;
+  index: number;
+  next: boolean;
+  session: Session;
+  settings: Settings;
+  expanded: boolean;
+  onToggle: () => void;
+  onChange: (ex: SessionExercise) => void;
+  onCompleted: () => void;
+  onRemove: () => void;
+  onShowHistory: (n: string) => void;
+}) {
+  const inlineSettings = { ...settings };
+  const log = useExerciseLog({ ex, sessionId: session.id, sessionDate: session.date, settings: inlineSettings, onChange, onCompleted });
+  return (
+    <ExerciseRow
+      ex={ex}
+      index={index}
+      next={next && session.status !== 'completed'}
+      sessionId={session.id}
+      sessionDate={session.date}
+      settings={settings}
+      onOpen={onToggle}
+      onChange={onChange}
+      onCompleted={onCompleted}
+      expanded={expanded}
+    >
+      {expanded && (
+        <div className="px-4 pb-4 animate-fade">
+          <ExerciseBody ex={ex} log={log} />
+          <div className="mt-2 flex justify-between">
+            <button type="button" className="min-h-[44px] text-[14px] font-semibold text-muted" onClick={() => onShowHistory(ex.name)}>
+              Histórico do exercício
+            </button>
+            <button type="button" className="min-h-[44px] text-[14px] font-semibold text-danger" onClick={onRemove}>
+              Remover da sessão
+            </button>
+          </div>
+        </div>
+      )}
+    </ExerciseRow>
   );
 }
 
@@ -101,18 +235,14 @@ function AddExerciseSheet({ open, onClose, onAdd }: { open: boolean; onClose: ()
         </Button>
       }
     >
-      <label className="label">Nome</label>
-      <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Supino inclinado" autoFocus />
-      <div className="label mt-3">Tipo</div>
-      <div className="flex flex-wrap gap-1.5">
-        {(['strength', 'abs', 'core', 'cardio'] as ExerciseKind[]).map((x) => (
-          <Chip key={x} active={k === x} onClick={() => setKind(x)}>
-            {KIND_LABEL[x]}
-          </Chip>
-        ))}
-      </div>
+      <label className="label" htmlFor="add-ex-name">
+        Nome
+      </label>
+      <input id="add-ex-name" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Supino inclinado" autoFocus />
+      <div className="label mt-4">Tipo</div>
+      <Segmented label="Tipo de exercício" value={k} onChange={setKind} options={(['strength', 'abs', 'core', 'cardio'] as ExerciseKind[]).map((x) => ({ value: x, label: KIND_LABEL[x] }))} />
       {k !== 'cardio' && (
-        <div className="grid grid-cols-2 gap-2 mt-3">
+        <div className="grid grid-cols-2 gap-2 mt-4">
           <div>
             <label className="label">Séries</label>
             <NumField label="Séries" value={sets} onChange={setSets} decimal={false} />
@@ -123,7 +253,7 @@ function AddExerciseSheet({ open, onClose, onAdd }: { open: boolean; onClose: ()
           </div>
         </div>
       )}
-      <p className="mt-3 text-xs text-ink-400">Vale só para esta sessão. Para mudar a ficha, use a aba Treinos.</p>
+      <p className="mt-4 text-[13px] text-muted">Vale só para esta sessão. Para mudar a ficha, use a aba Treinos.</p>
     </Sheet>
   );
 }

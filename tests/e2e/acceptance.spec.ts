@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-// Critérios de aceitação do RepLog (modo local, sem Supabase).
+// Critérios de aceitação do GymTrack (modo local, sem Supabase).
 const FICHA = readFileSync(new URL('../fixtures/ficha-exemplo.txt', import.meta.url), 'utf8');
 const W_A = 'Treino A - Segunda-feira - Peito E Tríceps';
 const MONDAY = new Date('2026-12-14T12:00:00-03:00');
@@ -34,7 +34,7 @@ test.describe.serial('RepLog — prescrição de repetições (ficha JSON)', () 
     await page.getByTestId('confirm-import').click();
     await expect(page.getByText('Ficha atual', { exact: true }).first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'Início' }).click();
+    await page.getByRole('button', { name: 'Hoje' }).click();
     await expect(page.getByTestId('workout-name')).toContainText('Peito e ombros');
     const supino = page.getByTestId('exercise-card').filter({ hasText: 'Supino reto com halteres' });
     await expect(supino.getByTestId('exercise-prescription')).toHaveText('3 séries × 8–10 repetições · Sugestão: 10 repetições');
@@ -75,7 +75,7 @@ test.describe.serial('RepLog — prescrição de repetições (ficha JSON)', () 
     await page.getByTestId('confirm-import').click();
     await expect(page.getByText(/Ficha atualizada/)).toBeVisible();
     await expect(page.getByText('Outras fichas')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Início' }).click();
+    await page.getByRole('button', { name: 'Hoje' }).click();
     await card(page, 'Supino reto com halteres').click();
     await expect(page.getByLabel('Carga série 1')).toHaveValue('20');
     await expect(page.getByLabel('Repetições série 2')).toHaveValue('9');
@@ -119,7 +119,7 @@ test.describe.serial('RepLog — fluxo completo', () => {
     await expect(page.getByText('Ficha atual', { exact: true }).first()).toBeVisible();
 
     // 2. Treino do dia identificado automaticamente (segunda → Treino A)
-    await page.getByRole('button', { name: 'Início' }).click();
+    await page.getByRole('button', { name: 'Hoje' }).click();
     await expect(page.getByTestId('workout-name')).toContainText('Treino A');
     await expect(page.getByTestId('done-count')).toHaveText('0/7');
 
@@ -153,7 +153,8 @@ test.describe.serial('RepLog — fluxo completo', () => {
     await expect(page.getByRole('checkbox', { name: 'Concluir série 1' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-status="progress"]')).toHaveCount(1);
 
-    // Marcar os demais exercícios manualmente (sem inventar cargas)
+    // Volta da tela de execução para a lista e marca os demais exercícios manualmente (sem inventar cargas)
+    await page.getByRole('button', { name: 'Voltar' }).click();
     for (const n of ['Supino inclinado com halteres', 'Crucifixo na máquina', 'Tríceps pulley com corda', 'Tríceps francês unilateral', 'Abdominal supra', 'Prancha']) {
       await page.getByRole('checkbox', { name: `Concluir ${n}` }).click();
     }
@@ -163,7 +164,7 @@ test.describe.serial('RepLog — fluxo completo', () => {
     await page.getByTestId('finish').click();
     await expect(page.getByTestId('summary')).toBeVisible();
     await page.getByRole('button', { name: 'Fechar' }).last().click();
-    await expect(page.getByTestId('week-count')).toHaveText('1/5');
+    await expect(page.getByTestId('week-count')).toHaveText('1 de 5');
     await expect(page.getByRole('button', { name: 'SEG 14' })).toHaveAttribute('data-status', 'done');
 
     // 10. Histórico de cargas
@@ -187,12 +188,12 @@ test.describe.serial('RepLog — fluxo completo', () => {
     // 11. Nova semana sem apagar registros
     await page.clock.setFixedTime(NEXT_MONDAY);
     await openHome(page);
-    await expect(page.getByTestId('week-count')).toHaveText('0/5');
+    await expect(page.getByTestId('week-count')).toHaveText('0 de 5');
     await expect(page.getByText('Peck deck')).toBeVisible();
     // Pré-preenchimento com a sessão anterior e última carga
     await expect(page.getByText(/Última: 45 kg × 8/)).toBeVisible();
     await page.getByLabel('Semana anterior').click();
-    await expect(page.getByTestId('week-count')).toHaveText('1/5');
+    await expect(page.getByTestId('week-count')).toHaveText('1 de 5');
   });
 
   test('13: registrar treino offline', async () => {
@@ -243,13 +244,13 @@ test.describe.serial('RepLog — fluxo completo', () => {
     await page.goto('/#inicio');
     await expect(page.getByTestId('workout-name')).toContainText('Treino A');
     await page.getByLabel('Semana anterior').click();
-    await expect(page.getByTestId('week-count')).toHaveText('1/5');
+    await expect(page.getByTestId('week-count')).toHaveText('1 de 5');
   });
 
   test('Evolução renderiza gráficos', async () => {
     await page.clock.setFixedTime(NEXT_MONDAY);
     await page.goto('/#evolucao');
-    await page.getByRole('button', { name: 'Tudo' }).click();
+    await page.getByRole('radio', { name: 'Tudo' }).click();
     await expect(page.getByText('Carga por exercício')).toBeVisible();
     await expect(page.locator('.recharts-surface').first()).toBeVisible();
     await page.screenshot({ path: 'test-results/evolucao.png', fullPage: true });

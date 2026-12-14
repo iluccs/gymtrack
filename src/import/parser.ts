@@ -543,7 +543,7 @@ export function parseJSON(text: string, sourceName = 'Ficha JSON'): ParsedProgra
     return { name: sourceName, notes: '', workouts: [], warnings: ['JSON inválido.'] };
   }
   if (data && typeof data === 'object' && (data as AnyObj).app === 'RepLog') {
-    return { name: sourceName, notes: '', workouts: [], warnings: ['Este arquivo é um backup do RepLog. Use Ajustes › Restaurar backup.'] };
+    return { name: sourceName, notes: '', workouts: [], warnings: ['Este arquivo é um backup do GymTrack. Use Ajustes › Restaurar backup.'] };
   }
   const root = (Array.isArray(data) ? { workouts: data } : data) as AnyObj;
   const ws = (root.workouts ?? root.treinos ?? root.dias ?? []) as AnyObj[];

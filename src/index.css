@@ -1,36 +1,64 @@
+/* Fontes locais (WOFF2 empacotado pelo Vite e guardado pelo service worker: funciona offline). */
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource/sora/latin-600.css';
+@import '@fontsource/sora/latin-700.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Tokens GymTrack (triplets RGB). Tema claro. */
 :root {
-  --c-bg: 242 242 245;
-  --c-surface: 255 255 255;
-  --c-surface2: 236 236 240;
-  --c-line: 220 220 226;
-  --c-muted: 108 108 118;
-  --c-text: 16 16 20;
+  --c-bg: 245 245 247; /* #F5F5F7 */
+  --c-surface: 255 255 255; /* #FFFFFF */
+  --c-elevated: 236 238 241; /* #ECEEF1 campos */
+  --c-line: 226 228 232; /* #E2E4E8 divisores */
+  --c-text: 23 24 27; /* #17181B */
+  --c-muted: 97 101 109; /* #61656D secundário */
+  --c-subtle: 128 132 141; /* neutro / desabilitado */
+  --c-brand: 255 120 37; /* #FF7825 superfícies e indicadores */
+  --c-brand-text: 194 65 12; /* laranja escuro para texto sobre fundo claro (AA) */
+  --c-on-brand: 16 17 19; /* texto sobre laranja */
+  --c-success: 4 120 87; /* #047857 */
+  --c-warning: 180 83 9;
+  --c-danger: 220 38 38; /* #DC2626 */
+  --c-focus: 255 120 37;
   color-scheme: light;
 }
+/* Tema escuro (padrão). */
 .dark {
-  --c-bg: 8 8 9;
-  --c-surface: 22 22 24;
-  --c-surface2: 34 34 38;
-  --c-line: 46 46 52;
-  --c-muted: 146 146 156;
-  --c-text: 246 246 248;
+  --c-bg: 16 17 19; /* #101113 */
+  --c-surface: 27 29 33; /* #1B1D21 */
+  --c-elevated: 41 44 50; /* #292C32 */
+  --c-line: 41 44 50; /* #292C32 */
+  --c-text: 245 245 245; /* #F5F5F5 */
+  --c-muted: 161 161 170; /* #A1A1AA */
+  --c-subtle: 119 123 132; /* #777B84 */
+  --c-brand: 255 120 37; /* #FF7825 */
+  --c-brand-text: 255 120 37;
+  --c-on-brand: 16 17 19;
+  --c-success: 52 211 153; /* #34D399 */
+  --c-warning: 251 191 36;
+  --c-danger: 248 113 113; /* #F87171 */
+  --c-focus: 255 120 37;
   color-scheme: dark;
 }
 
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
+}
+html {
+  background: rgb(var(--c-bg));
 }
 body {
-  @apply bg-ink-950 text-ink-100 font-sans antialiased;
+  @apply bg-canvas text-fg font-sans text-body antialiased;
+  font-feature-settings: 'cv11', 'ss01';
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 input,
 textarea,
@@ -50,14 +78,31 @@ input[type='number']::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+:focus-visible {
+  outline: 2px solid rgb(var(--c-focus));
+  outline-offset: 2px;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Áreas seguras do iPhone */
 .pt-safe {
   padding-top: max(env(safe-area-inset-top), 12px);
 }
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+.px-safe {
+  padding-left: max(env(safe-area-inset-left), 16px);
+  padding-right: max(env(safe-area-inset-right), 16px);
+}
+/* acima da barra de navegação (56px + área segura) */
 .bottom-safe {
   bottom: calc(env(safe-area-inset-bottom) + 64px);
+}
+.bottom-safe-0 {
+  bottom: calc(env(safe-area-inset-bottom) + 8px);
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -65,27 +110,71 @@ input[type='number']::-webkit-outer-spin-button {
 .no-scrollbar {
   scrollbar-width: none;
 }
-.field {
-  @apply w-full rounded-xl bg-ink-800 border border-ink-700 px-3 py-2.5 outline-none focus:border-brand transition-colors placeholder:text-ink-400/70;
+
+@layer components {
+  .field {
+    @apply w-full min-h-[44px] rounded-field bg-elevated px-3 py-2.5 outline-none border border-transparent transition-colors duration-fast placeholder:text-subtle focus:border-brand;
+  }
+  .label {
+    @apply block text-footnote font-medium text-muted mb-1.5;
+  }
+  /* Título de seção discreto: sentence case, sem caixa-alta. */
+  .eyebrow {
+    @apply text-footnote font-medium text-muted;
+  }
+  /* Lista agrupada estilo iOS */
+  .group-list {
+    @apply rounded-card bg-surface overflow-hidden;
+  }
+  .group-list > * + * {
+    @apply border-t border-line;
+  }
 }
-.label {
-  @apply block text-xs font-medium text-ink-400 mb-1;
-}
+
 @keyframes pop {
-  0% { transform: scale(0.85); }
-  60% { transform: scale(1.08); }
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.06); }
   100% { transform: scale(1); }
 }
 .animate-pop {
-  animation: pop 0.22s ease-out;
+  animation: pop 0.18s ease-out;
 }
 @keyframes slideup {
-  from { transform: translateY(24px); opacity: 0; }
+  from { transform: translateY(16px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
 .animate-slideup {
-  animation: slideup 0.22s ease-out;
+  animation: slideup 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes sheetup {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.animate-sheet {
+  animation: sheetup 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes fadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade {
+  animation: fadein 0.18s ease-out;
+}
+@keyframes shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+.skeleton {
+  @apply rounded-field bg-elevated;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
