@@ -161,14 +161,14 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
               e.target.value = '';
             }}
           />
-          <button onClick={() => fileRef.current?.click()} disabled={busy} className="w-full rounded-2xl border-2 border-dashed border-ink-700 p-6 text-center active:bg-ink-900">
-            <FileUp size={28} className="mx-auto text-brand" />
+          <button onClick={() => fileRef.current?.click()} disabled={busy} className="w-full rounded-card border-2 border-dashed border-subtle/40 bg-surface p-6 text-center active:bg-elevated">
+            <FileUp size={26} className="mx-auto text-muted" aria-hidden="true" />
             <div className="mt-2 font-semibold">{busy ? 'Lendo arquivo…' : 'Escolher arquivo'}</div>
-            <div className="text-xs text-ink-400">PDF, TXT, CSV ou JSON</div>
+            <div className="text-[13px] text-muted">PDF, TXT, CSV ou JSON</div>
           </button>
-          <div className="text-center text-xs text-ink-400">ou cole o texto da ficha</div>
+          <div className="text-center text-[13px] text-muted">ou cole o texto da ficha</div>
           <textarea
-            className="field text-sm font-mono min-h-[180px]"
+            className="field text-[15px] font-mono min-h-[180px]"
             placeholder={'TREINO A - SEGUNDA - PEITO E TRÍCEPS\nSupino reto 3x8-10 descanso 90s\nCrucifixo 3x12\n…'}
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
@@ -187,8 +187,8 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
           >
             Interpretar texto
           </Button>
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          <p className="text-xs text-ink-400">
+          {error && <p className="text-[15px] text-danger">{error}</p>}
+          <p className="text-[13px] text-muted">
             A leitura é feita no próprio aparelho, sem IA. Você confere e corrige tudo antes de salvar. O histórico de treinos nunca é apagado.
           </p>
         </div>
@@ -200,16 +200,16 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
           </div>
           {parsed.warnings.length > 0 && (
             <Card className="p-3 border-amber-500/40 bg-amber-500/5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-amber-500">
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-amber-500">
                 <TriangleAlert size={16} /> Conferir
               </div>
-              <ul className="mt-1 text-xs text-ink-400 list-disc pl-4 space-y-0.5">
+              <ul className="mt-1 text-[13px] text-muted list-disc pl-4 space-y-0.5">
                 {parsed.warnings.map((w) => (
                   <li key={w}>{w}</li>
                 ))}
               </ul>
               {parsed.workouts.some((w) => !w.weekdays.length) && (
-                <Button className="mt-2 w-full text-xs py-2" onClick={distribute}>
+                <Button className="mt-2 w-full text-[13px] py-2" onClick={distribute}>
                   Distribuir treinos sem dia nos dias livres (seg → dom)
                 </Button>
               )}
@@ -220,18 +220,18 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
               <button className="w-full flex items-center gap-3 p-3 text-left" onClick={() => setOpenW(openW === w.key ? null : w.key)}>
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold truncate">{w.name}</div>
-                  <div className="text-xs text-ink-400">
+                  <div className="text-[13px] text-muted">
                     {w.weekdays.length ? w.weekdays.map((d) => WEEKDAYS_SHORT[d]).join(', ') : <span className="text-amber-500">sem dia</span>} · {w.exercises.length} exercícios
                     {w.muscleGroups.length ? ` · ${w.muscleGroups.join(', ')}` : ''}
                   </div>
                 </div>
-                <ChevronDown size={18} className={cn('text-ink-400 transition-transform', openW === w.key && 'rotate-180')} />
+                <ChevronDown size={18} className={cn('text-muted transition-transform', openW === w.key && 'rotate-180')} />
               </button>
               {openW === w.key && (
-                <div className="border-t border-ink-700/60 p-3">
+                <div className="border-t border-line p-3">
                   <WorkoutFields w={{ ...w, estimatedMin: null }} onChange={(x) => setW(i, { ...w, ...x })} />
                   <button
-                    className="mt-3 flex items-center gap-1 text-xs font-semibold text-red-500 py-2"
+                    className="mt-3 flex items-center gap-1 text-[13px] font-semibold text-danger py-2"
                     onClick={() => setParsed({ ...parsed, workouts: parsed.workouts.filter((_, j) => j !== i), warnings: collectWarnings({ ...parsed, workouts: parsed.workouts.filter((_, j) => j !== i) }) })}
                   >
                     <Trash2 size={13} /> Remover treino
@@ -253,7 +253,7 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
           {parsed.notes && (
             <div>
               <label className="label">Observações gerais</label>
-              <textarea className="field text-sm" rows={3} value={parsed.notes} onChange={(e) => setParsed({ ...parsed, notes: e.target.value })} />
+              <textarea className="field text-[15px]" rows={3} value={parsed.notes} onChange={(e) => setParsed({ ...parsed, notes: e.target.value })} />
             </div>
           )}
           {(hasActive || target) && (
@@ -268,17 +268,17 @@ export function ImportSheet({ open, onClose, hasActive }: { open: boolean; onClo
                   ['separate', 'Guardar como ficha separada', 'Fica inativa; você pode ativá-la depois.'],
                 ] as const
               ).map(([v, t, d]) => (
-                <button key={v} data-testid={`import-mode-${v}`} onClick={() => setMode(v)} className={cn('w-full text-left rounded-xl border p-3', mode === v ? 'border-brand bg-brand/10' : 'border-ink-700 bg-ink-900')}>
-                  <div className="text-sm font-semibold">{t}</div>
-                  <div className="text-xs text-ink-400">{d}</div>
+                <button key={v} type="button" role="radio" aria-checked={mode === v} data-testid={`import-mode-${v}`} onClick={() => setMode(v)} className={cn('w-full text-left rounded-btn border-2 p-3', mode === v ? 'border-brand bg-brand/[0.06]' : 'border-transparent bg-surface')}>
+                  <div className="text-[15px] font-semibold">{t}</div>
+                  <div className="text-[13px] text-muted">{d}</div>
                 </button>
               ))}
             </div>
           )}
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          <details className="text-xs text-ink-400">
+          {error && <p className="text-[15px] text-danger">{error}</p>}
+          <details className="text-[13px] text-muted">
             <summary className="cursor-pointer py-2">Ver texto extraído</summary>
-            <pre className="whitespace-pre-wrap rounded-xl bg-ink-900 p-3 max-h-72 overflow-auto">{rawText}</pre>
+            <pre className="whitespace-pre-wrap rounded-btn bg-surface p-3 max-h-72 overflow-auto">{rawText}</pre>
           </details>
         </div>
       )}

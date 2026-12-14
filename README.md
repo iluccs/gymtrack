@@ -1,13 +1,15 @@
-# RepLog
+# GymTrack
+
+*Track your progress.*
 
 Aplicativo pessoal de acompanhamento de treinos de musculação. É uma PWA pensada para o iPhone, funciona offline e faz backup na nuvem com Supabase.
 
-- **Início:** semana SEG–DOM com status de cada dia, meta semanal, sequência de semanas e o treino do dia já em formato de checklist.
+- **Hoje:** semana SEG–DOM com status de cada dia, meta semanal e o treino do dia em lista numerada. Tocar num exercício abre a tela de execução (séries, histórico rápido, ação fixa inferior).
 - **Registro:** carga, repetições, RIR e status de cada série; dificuldade percebida e observações. Os campos vêm pré-preenchidos com a sessão anterior e tudo é salvo automaticamente.
 - **Cronômetro de descanso:** baseado em timestamps, com ±15 s, pausa e aviso sonoro. Há também cronômetro para prancha e aeróbico.
 - **Importação de fichas:** PDF, TXT, CSV, JSON ou texto colado. A leitura é local, sem IA, e sempre passa por uma prévia editável.
 - **Histórico:** calendário mensal, edição e exclusão de sessões, histórico por exercício.
-- **Evolução:** carga por exercício, volume, frequência, séries por grupo, aeróbico, recordes e medidas corporais. Peito e glúteos aparecem em destaque.
+- **Evolução:** carga por exercício, volume, frequência, séries por grupo, aeróbico, recordes e medidas corporais. Peito e glúteos aparecem em destaque. A sequência de semanas fica aqui.
 - **Backup:** JSON (exportar e restaurar) e histórico completo em CSV.
 
 ## Stack
@@ -141,6 +143,18 @@ Os testes e2e rodam `npm run preview` e cobrem: importar ficha, identificar o tr
 
 Para usar o Chrome do sistema: `CHROME_PATH=/caminho/do/chrome npm run test:e2e`. Para usar o navegador do Playwright: `npx playwright install chromium`.
 
-## Ícones
+Testes visuais (screenshots e checagem de overflow horizontal), em Chromium e WebKit:
 
-Os ícones PNG são gerados a partir de `public/favicon.svg` com `npm run icons` (requer `rsvg-convert`).
+```bash
+npm run build
+SHOT_LABEL=after SHOT_WIDTHS=320,375,390,430,768,1280 npx playwright test -c playwright.visual.config.ts
+npx playwright install webkit   # uma vez, para o projeto webkit
+```
+
+As imagens vão para `docs/redesign/<SHOT_LABEL>/`. Os dados de demonstração usados nesses testes existem só no navegador de teste.
+
+## Identidade visual
+
+- Nome comercial: **GymTrack**. Os identificadores internos continuam os mesmos (banco IndexedDB `replog`, chaves `replog-theme` e `replog-timer`, tabela `replog_records`, `app: 'RepLog'` no arquivo de backup), então dados, backups e a instalação existente continuam valendo.
+- Tokens de cor, tipografia e raios em `src/index.css` e `tailwind.config.js`. Fontes Sora e Inter empacotadas localmente (funcionam offline).
+- Logotipos em `docs/brand/`. Ícones PNG gerados a partir de `scripts/icon-full.svg` e `scripts/icon-maskable.svg` com `npm run icons` (usa o Chromium do Playwright; aceita `CHROME_PATH`).

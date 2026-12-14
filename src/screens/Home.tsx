@@ -1,8 +1,10 @@
-import { Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Flag, Flame, Moon, RotateCcw, Trophy, Upload } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Settings as SettingsIcon, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Stat } from '../components/ExerciseHistorySheet';
+import { Logo } from '../components/Logo';
 import { SessionView } from '../components/SessionView';
-import { Button, Card, Empty, NumField, ProgressBar, Sheet, confirmDialog, toast } from '../components/ui';
+import { SyncStatus } from '../components/SyncStatus';
+import { Button, Card, Empty, IconButton, ListRow, NumField, SegmentBar, Sheet, Skeleton, confirmDialog, toast, type SegState } from '../components/ui';
 import { put, softDelete } from '../lib/db';
 import { WEEKDAYS_SHORT, addDays, formatDuration, formatLong, formatWeekRange, todayISO, weekDates, weekStart } from '../lib/dates';
 import { useActiveProgram, useAllSessions, useProfile } from '../lib/hooks';
@@ -16,7 +18,6 @@ import {
   sessionProgress,
   sessionVolume,
   weekCompletedCount,
-  weekStreak,
   workoutForDate,
   type DayStatus,
   type PR,
@@ -24,6 +25,7 @@ import {
 import type { Session, Workout } from '../lib/types';
 import { useSessionEditor } from '../lib/useSessionEditor';
 import { cn, fmtNum } from '../lib/util';
+
 
 export function Home({ goTo }: { goTo: (tab: string) => void }) {
   const profile = useProfile();
@@ -58,56 +60,77 @@ export function Home({ goTo }: { goTo: (tab: string) => void }) {
   const done = useMemo(() => completedDates(sessions), [sessions]);
   const goal = profile.weeklyGoal || 5;
   const count = weekCompletedCount(wStart, done);
-  const pct = Math.min(100, Math.round((count / goal) * 100));
-  const streak = weekStreak(done, goal, today);
   const isCurrentWeek = wStart === weekStart(today);
-
-  if (active === undefined || all === undefined) return <div className="p-6 text-ink-400">Carregando…</div>;
+  const goalStates: SegState[] = Array.from({ length: goal }, (_, i) => (i < count ? 'done' : 'pending'));
 
   return (
     <div className="px-4 pb-6">
-      <header className="pt-safe flex items-end justify-between pb-3">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-brand">RepLog</div>
-          <h1 className="font-display text-2xl font-bold">{profile.name ? `Olá, ${profile.name}` : 'Olá!'}</h1>
-        </div>
-        <div className="flex items-center gap-1.5 rounded-full bg-ink-900 border border-ink-700/60 px-3 py-1.5 text-sm font-semibold" title="Semanas seguidas com a meta atingida">
-          <Flame size={16} className="text-brand" /> {streak} {streak === 1 ? 'semana' : 'semanas'}
+      <header className="pt-safe flex items-center justify-between pb-1">
+        <Logo size={30} />
+        <div className="flex items-center">
+          <SyncStatus />
+          <IconButton label="Abrir ajustes" onClick={() => goTo('ajustes')} className="-mr-2">
+            <SettingsIcon size={22} />
+          </IconButton>
         </div>
       </header>
 
+      <div className="mt-4 px-1">
+        <div className="text-[15px] text-muted">{formatLong(today)}</div>
+        <h1 className="mt-0.5 font-display text-title1 font-bold">{profile.name ? `Olá, ${profile.name}.` : 'Olá!'}</h1>
+      </div>
+
       {!profile.name && <ProfileSetupCard />}
 
-      {/* Acompanhamento semanal */}
-      <Card className="p-3">
-        <div className="flex items-center justify-between mb-2">
-          <button className="grid place-items-center w-9 h-9 rounded-full active:bg-ink-800" aria-label="Semana anterior" onClick={() => setWStart(addDays(wStart, -7))}>
-            <ChevronLeft size={20} />
-          </button>
-          <button className="text-sm font-semibold" onClick={() => { setWStart(weekStart(today)); setDate(today); }}>
+      {/* Semana */}
+      <section className="mt-5" aria-label="Semana">
+        <div className="flex items-center justify-between">
+          <IconButton label="Semana anterior" onClick={() => setWStart(addDays(wStart, -7))}>
+            <ChevronLeft size={22} />
+          </IconButton>
+          <button
+            type="button"
+            className="min-h-[44px] px-3 text-[15px] font-semibold"
+            onClick={() => {
+              setWStart(weekStart(today));
+              setDate(today);
+            }}
+            aria-label={isCurrentWeek ? 'Esta semana' : `Semana ${formatWeekRange(wStart)}, voltar para hoje`}
+          >
             {isCurrentWeek ? 'Esta semana' : formatWeekRange(wStart)}
           </button>
-          <button className="grid place-items-center w-9 h-9 rounded-full active:bg-ink-800" aria-label="Próxima semana" onClick={() => setWStart(addDays(wStart, 7))}>
-            <ChevronRight size={20} />
-          </button>
+          <IconButton label="Próxima semana" onClick={() => setWStart(addDays(wStart, 7))}>
+            <ChevronRight size={22} />
+          </IconButton>
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div className="mt-1 grid grid-cols-7 gap-0.5">
           {weekDates(wStart).map((d, i) => (
             <DayDot key={d} label={WEEKDAYS_SHORT[i]} day={Number(d.slice(8))} status={dayStatus(d, sessions, workouts)} selected={d === date} isToday={d === today} onClick={() => setDate(d)} />
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-3">
-          <ProgressBar pct={pct} className="flex-1" />
-          <span className="text-sm font-bold tabular-nums" data-testid="week-count">
-            {count}/{goal}
-          </span>
-          <span className="text-xs text-ink-400 tabular-nums w-9 text-right">{pct}%</span>
+        <div className="mt-4 px-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[15px]">
+              <span className="font-semibold tnum" data-testid="week-count">
+                {count} de {goal}
+              </span>{' '}
+              <span className="text-muted">treinos concluídos{isCurrentWeek ? ' nesta semana' : ''}</span>
+            </p>
+            {count >= goal && <span className="text-footnote font-semibold text-success">Meta atingida</span>}
+          </div>
+          <SegmentBar className="mt-2" states={goalStates} label={`${count} de ${goal} treinos da meta semanal`} />
         </div>
-      </Card>
+      </section>
 
-      {!active?.program ? (
-        <div className="mt-5">
-          <Empty icon={<Upload size={22} />} title="Nenhuma ficha cadastrada" text="Importe sua ficha (PDF, TXT, CSV, JSON ou texto colado) ou monte os treinos manualmente.">
+      {active === undefined || all === undefined ? (
+        <div className="mt-6 space-y-3" aria-busy="true" aria-label="Carregando treino">
+          <Skeleton className="h-36 rounded-card" />
+          <Skeleton className="h-16 rounded-card" />
+          <Skeleton className="h-16 rounded-card" />
+        </div>
+      ) : !active?.program ? (
+        <div className="mt-6">
+          <Empty title="Nenhuma ficha cadastrada" text="Importe sua ficha (PDF, TXT, CSV, JSON ou texto colado) ou monte os treinos manualmente.">
             <Button variant="primary" onClick={() => goTo('treinos')}>
               Importar ficha
             </Button>
@@ -120,20 +143,36 @@ export function Home({ goTo }: { goTo: (tab: string) => void }) {
   );
 }
 
+/**
+ * Dia da semana. Estados combináveis (seleção nunca esconde a conclusão):
+ * concluído = verde com check; em andamento = número laranja + ponto; pendente = neutro;
+ * descanso = discreto; selecionado = anel laranja; hoje = rótulo laranja.
+ */
 function DayDot({ label, day, status, selected, isToday, onClick }: { label: string; day: number; status: DayStatus; selected: boolean; isToday: boolean; onClick: () => void }) {
+  const stateText = { done: 'concluído', progress: 'em andamento', pending: 'pendente', rest: 'descanso' }[status];
   return (
-    <button onClick={onClick} className={cn('flex flex-col items-center gap-1 rounded-xl py-1.5 transition', selected ? 'bg-ink-800' : '')} aria-label={`${label} ${day}`} data-status={status}>
-      <span className={cn('text-[10px] font-bold', isToday ? 'text-brand' : 'text-ink-400')}>{label}</span>
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center gap-1.5 py-1 min-h-[44px] rounded-btn"
+      aria-label={`${label} ${day}`}
+      aria-description={`${stateText}${isToday ? ', hoje' : ''}`}
+      aria-pressed={selected}
+      data-status={status}
+    >
+      <span className={cn('text-[11px] font-semibold tracking-wide', isToday ? 'text-brand-text' : 'text-subtle')}>{label}</span>
       <span
         className={cn(
-          'grid place-items-center w-9 h-9 rounded-full text-sm font-bold tabular-nums',
-          status === 'done' && 'bg-brand text-black',
-          status === 'progress' && 'border-2 border-brand text-brand',
-          status === 'pending' && 'bg-ink-800 text-ink-400',
-          status === 'rest' && 'bg-ink-800/50 text-ink-400',
+          'relative grid place-items-center w-10 h-10 rounded-full text-[15px] font-semibold tnum transition-colors duration-fast',
+          status === 'done' && 'bg-success text-canvas',
+          status === 'progress' && 'bg-brand/15 text-brand-text',
+          status === 'pending' && 'bg-elevated text-fg',
+          status === 'rest' && 'text-subtle',
+          selected && 'ring-2 ring-brand ring-offset-2 ring-offset-canvas',
         )}
       >
-        {status === 'done' ? <Check size={18} strokeWidth={3} /> : status === 'rest' ? <Moon size={15} /> : day}
+        {status === 'done' ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : day}
+        {status === 'progress' && <span className="absolute -bottom-0.5 w-1.5 h-1.5 rounded-full bg-brand" aria-hidden="true" />}
       </span>
     </button>
   );
@@ -145,6 +184,7 @@ function DayPanel({ date, today, workouts, sessions }: { date: string; today: st
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [summary, setSummary] = useState<{ s: Session; prs: PR[] } | null>(null);
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
   const sorted = [...sessions].sort((a, b) => b.startedAt - a.startedAt);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const real = sorted.find((s) => s.id === sessionId) ?? sorted[0] ?? null;
@@ -165,13 +205,14 @@ function DayPanel({ date, today, workouts, sessions }: { date: string; today: st
   }, [real?.id, planned?.id, planned?.updatedAt, date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [session, update] = useSessionEditor(real ?? draft);
-  const isDraft = !!session && !real;
   const isRest = !scheduled && !real && !pickedId;
   const prog = session ? sessionProgress(session) : { done: 0, total: 0, pct: 0 };
   const allDone = prog.total > 0 && prog.done === prog.total;
   const completed = real?.status === 'completed';
   const estMin = session && planned ? estimateMinutes(planned, profile.settings.defaultRestSec) : session ? estimateMinutes({ estimatedMin: null, exercises: session.exercises }, profile.settings.defaultRestSec) : 0;
   const hasData = !!real && real.exercises.some((e) => e.done || e.sets_log.some((x) => x.done));
+  const nextIdx = session ? session.exercises.findIndex((e) => !e.done) : -1;
+  const segStates: SegState[] = session ? session.exercises.map((e, i) => (e.done ? 'done' : i === nextIdx && hasData && !completed ? 'current' : 'pending')) : [];
 
   const markDone = async () => {
     if (!session) return;
@@ -201,6 +242,7 @@ function DayPanel({ date, today, workouts, sessions }: { date: string; today: st
     if (!session) return;
     await update(session);
     const r = await finishSession(session);
+    setOpenIdx(null);
     setSummary({ s: r.session, prs: r.prs });
   };
 
@@ -211,24 +253,23 @@ function DayPanel({ date, today, workouts, sessions }: { date: string; today: st
     setSessionId(null);
   };
 
+  const canSwitch = (!real || !hasData) && workouts.length > 0;
+
   return (
-    <div className="mt-5">
-      <div className="flex items-baseline justify-between px-1">
-        <div className="text-sm text-ink-400">
-          {date === today ? 'Hoje · ' : ''}
-          {formatLong(date)}
-        </div>
-        {(!real || !hasData) && workouts.length > 0 && (
-          <button className="text-xs font-semibold text-brand py-1" onClick={() => setPicking(true)}>
-            {isRest ? 'Treinar mesmo assim' : 'Trocar treino'}
-          </button>
-        )}
-      </div>
+    <div className="mt-6">
+      {date !== today && <div className="px-1 pb-2 text-[15px] font-semibold">{formatLong(date)}</div>}
 
       {sorted.length > 1 && (
-        <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="mb-2 flex gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Sessões do dia">
           {sorted.map((s) => (
-            <button key={s.id} onClick={() => setSessionId(s.id)} className={cn('rounded-full px-3 py-1.5 text-xs font-semibold border whitespace-nowrap', real?.id === s.id ? 'bg-brand text-black border-brand' : 'bg-ink-800 border-ink-700 text-ink-400')}>
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={real?.id === s.id}
+              onClick={() => setSessionId(s.id)}
+              className={cn('shrink-0 min-h-[36px] rounded-[10px] px-3 text-[13px] font-semibold whitespace-nowrap', real?.id === s.id ? 'bg-brand/15 text-brand-text' : 'bg-elevated text-muted')}
+            >
               {s.workoutName}
             </button>
           ))}
@@ -236,71 +277,80 @@ function DayPanel({ date, today, workouts, sessions }: { date: string; today: st
       )}
 
       {isRest ? (
-        <Card className="mt-2 p-5 text-center">
-          <div className="mx-auto grid place-items-center w-12 h-12 rounded-full bg-ink-800 text-ink-400">
-            <Moon size={22} />
-          </div>
-          <div className="mt-3 font-display text-xl font-bold">Dia de descanso</div>
-          <p className="mt-1 text-sm text-ink-400">Recuperação também é treino. Se quiser, inicie outro treino abaixo.</p>
-          <div className="mt-4 grid gap-2">
+        <Card className="p-5">
+          <div className="text-footnote font-medium text-muted">{date === today ? 'Hoje' : formatLong(date)}</div>
+          <h2 className="mt-1 font-display text-title3 font-semibold">Dia de descanso</h2>
+          <p className="mt-1 text-[15px] text-muted">Nenhum treino programado. Se quiser treinar, escolha um treino.</p>
+          <div className="mt-4 -mx-5 border-t border-line">
             {workouts.map((w) => (
-              <Button key={w.id} onClick={() => switchWorkout(w)} className="justify-between">
-                <span>{w.name}</span>
-                <span className="text-xs text-ink-400">{w.exercises.length} exercícios</span>
-              </Button>
+              <ListRow key={w.id} label={w.name} value={`${w.exercises.length} exercícios`} onClick={() => switchWorkout(w)} className="border-b border-line last:border-b-0" />
             ))}
           </div>
         </Card>
       ) : session ? (
         <>
-          <Card className="mt-2 p-4" data-testid="today-card">
-            <div className="flex items-start gap-3">
-              <div className="flex-1 min-w-0">
-                <h2 className="font-display text-xl font-bold leading-tight" data-testid="workout-name">
-                  {session.workoutName}
-                </h2>
-                {session.muscleGroups.length > 0 && <div className="mt-0.5 text-sm text-ink-400">{session.muscleGroups.join(' · ')}</div>}
+          <Card className="p-4" data-testid="today-card">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 truncate text-footnote font-medium text-muted">
+                {date === today ? 'Treino de hoje' : 'Treino do dia'}
+                {session.muscleGroups.length > 0 && ` · ${session.muscleGroups.join(', ')}`}
               </div>
-              {completed && (
-                <span className="flex items-center gap-1 rounded-full bg-brand text-black px-2.5 py-1 text-xs font-bold">
-                  <Check size={14} strokeWidth={3} /> Concluído
+              {completed ? (
+                <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-footnote font-semibold text-success">
+                  <Check size={15} strokeWidth={3} aria-hidden="true" /> Concluído
                 </span>
-              )}
-              {!completed && real && <span className="rounded-full border border-brand text-brand px-2.5 py-1 text-xs font-bold">Em andamento</span>}
+              ) : real ? (
+                <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-footnote font-semibold text-brand-text">
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand" aria-hidden="true" /> Em andamento
+                </span>
+              ) : null}
             </div>
-            <div className="mt-3 flex gap-4 text-xs text-ink-400">
-              <span className="flex items-center gap-1">
-                <Clock size={14} /> ~{estMin} min
-              </span>
-              <span className="flex items-center gap-1">
-                <Dumbbell size={14} /> {prog.total} exercícios
-              </span>
-              <span className="flex items-center gap-1 font-semibold text-ink-100" data-testid="done-count">
-                <Check size={14} /> {prog.done}/{prog.total}
-              </span>
+            <h2 className="mt-1 font-display text-title2 font-semibold leading-tight" data-testid="workout-name">
+              {session.workoutName}
+            </h2>
+            <div className="mt-1 text-[14px] text-muted tnum">
+              ~{estMin} min · {prog.total} exercícios
             </div>
-            <div className="mt-3 flex items-center gap-3">
-              <ProgressBar pct={prog.pct} className="flex-1" />
-              <span className="text-sm font-bold tabular-nums" data-testid="day-pct">
+            <SegmentBar className="mt-4" states={segStates} label={`${prog.done} de ${prog.total} exercícios concluídos`} />
+            <div className="mt-2 flex items-baseline justify-between text-[14px] tnum">
+              <span className="text-muted">
+                <span className="font-semibold text-fg" data-testid="done-count">
+                  {prog.done}/{prog.total}
+                </span>{' '}
+                exercícios
+              </span>
+              <span className="font-semibold" data-testid="day-pct">
                 {prog.pct}%
               </span>
             </div>
-            {isDraft && <p className="mt-3 text-xs text-ink-400">Marque uma série ou exercício para começar — tudo é salvo automaticamente.</p>}
+            {!completed && nextIdx >= 0 && (
+              <Button variant="primary" className="mt-4 w-full min-h-[50px] text-[16px]" onClick={() => setOpenIdx(nextIdx)} data-testid="start-workout">
+                {hasData ? 'Continuar treino' : 'Iniciar treino'}
+              </Button>
+            )}
+            {canSwitch && (
+              <button type="button" className="mt-2 w-full min-h-[44px] text-[15px] font-semibold text-muted" onClick={() => setPicking(true)}>
+                Trocar treino
+              </button>
+            )}
           </Card>
 
-          <div className="mt-3">
-            <SessionView key={session.id} session={session} onChange={(s) => void update(s)} settings={profile.settings} />
-          </div>
+          <SessionView key={session.id} title="Exercícios" mode="screen" session={session} onChange={(s) => void update(s)} settings={profile.settings} openIndex={openIdx} onOpenIndex={setOpenIdx} onFinish={finish} />
 
-          <div className="mt-4 grid gap-2">
+          <div className="mt-5 grid gap-2">
             {allDone && !completed && (
-              <Button variant="primary" className="py-4 text-base" onClick={finish} data-testid="finish">
-                <Flag size={18} /> Finalizar treino
+              <Button variant="success" className="min-h-[52px] text-[16px]" onClick={finish} data-testid="finish">
+                Finalizar treino
               </Button>
             )}
             {completed && real && (
-              <Button onClick={async () => { await update({ ...session, status: 'in_progress', finishedAt: null }); toast('Treino retomado'); }}>
-                <RotateCcw size={16} /> Retomar / editar treino
+              <Button
+                onClick={async () => {
+                  await update({ ...session, status: 'in_progress', finishedAt: null });
+                  toast('Treino retomado');
+                }}
+              >
+                Retomar ou editar treino
               </Button>
             )}
             <Button variant="ghost" onClick={markDone} data-testid="mark-day">
@@ -309,16 +359,16 @@ function DayPanel({ date, today, workouts, sessions }: { date: string; today: st
           </div>
         </>
       ) : (
-        <Card className="mt-2 p-5 text-sm text-ink-400">Preparando treino…</Card>
+        <div className="space-y-3" aria-busy="true" aria-label="Preparando treino">
+          <Skeleton className="h-40 rounded-card" />
+          <Skeleton className="h-48 rounded-card" />
+        </div>
       )}
 
       <Sheet open={picking} onClose={() => setPicking(false)} title="Escolher treino">
-        <div className="grid gap-2">
+        <div className="group-list">
           {workouts.map((w) => (
-            <Button key={w.id} onClick={() => switchWorkout(w)} className="justify-between">
-              <span>{w.name}</span>
-              <span className="text-xs text-ink-400">{w.exercises.length} exercícios</span>
-            </Button>
+            <ListRow key={w.id} label={w.name} value={`${w.exercises.length} exercícios`} onClick={() => switchWorkout(w)} />
           ))}
         </div>
       </Sheet>
@@ -335,37 +385,52 @@ function SummarySheet({ data, onClose }: { data: { s: Session; prs: PR[] } | nul
   const vol = sessionVolume(s);
   const cardio = s.exercises.reduce((a, e) => a + (e.kind === 'cardio' && e.done ? e.cardio?.durationMin ?? 0 : 0), 0);
   return (
-    <Sheet open onClose={onClose} title="Treino concluído 🎉" footer={<Button variant="primary" className="w-full" onClick={onClose}>Fechar</Button>}>
+    <Sheet
+      open
+      onClose={onClose}
+      title="Treino concluído"
+      footer={
+        <Button variant="primary" className="w-full" onClick={onClose}>
+          Fechar
+        </Button>
+      }
+    >
       <div data-testid="summary">
-        <div className="font-display text-xl font-bold">{s.workoutName}</div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="flex items-center gap-3">
+          <span className="grid place-items-center w-10 h-10 rounded-full bg-success text-canvas shrink-0" aria-hidden="true">
+            <Check size={22} strokeWidth={3} />
+          </span>
+          <div className="min-w-0">
+            <div className="font-display text-title3 font-semibold truncate">{s.workoutName}</div>
+            <div className="text-[14px] text-muted">{formatLong(s.date)}</div>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
           <Stat label="Duração" value={dur > 0 && dur < 6 * 3600 ? formatDuration(dur) : '—'} />
           <Stat label="Exercícios" value={`${s.exercises.filter((e) => e.done).length}/${s.exercises.length}`} />
           <Stat label="Séries" value={String(sets)} />
           <Stat label="Volume" value={`${fmtNum(vol, 0)} kg`} />
           {cardio > 0 && <Stat label="Aeróbico" value={`${cardio} min`} />}
         </div>
-        <div className="mt-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-ink-400 mb-2">Recordes pessoais</div>
-          {prs.length === 0 ? (
-            <p className="text-sm text-ink-400">Nenhum recorde novo desta vez. Consistência é o que constrói resultado.</p>
-          ) : (
-            <div className="space-y-2">
-              {prs.map((p) => (
-                <div key={p.setId} className="flex items-center gap-3 rounded-xl bg-brand/10 border border-brand/30 p-3">
-                  <Trophy size={20} className="text-brand" />
-                  <div className="flex-1">
-                    <div className="font-semibold text-sm">{p.exercise}</div>
-                    <div className="text-xs text-ink-400">
-                      {p.type}: {fmtNum(p.value, 1)}
-                      {p.type === 'repetições' ? '' : ' kg'} {p.previous !== null && `(antes ${fmtNum(p.previous, 1)})`}
-                    </div>
+        <h3 className="mt-6 mb-2 font-display text-[17px] font-semibold">Recordes pessoais</h3>
+        {prs.length === 0 ? (
+          <p className="text-[15px] text-muted">Nenhum recorde novo nesta sessão.</p>
+        ) : (
+          <div className="group-list">
+            {prs.map((p) => (
+              <div key={p.setId} className="flex items-center gap-3 px-4 py-3">
+                <Trophy size={18} className="text-success shrink-0" aria-hidden="true" />
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[15px] truncate">{p.exercise}</div>
+                  <div className="text-[13px] text-muted tnum">
+                    {p.type}: {fmtNum(p.value, 1)}
+                    {p.type === 'repetições' ? '' : ' kg'} {p.previous !== null && `(antes ${fmtNum(p.previous, 1)})`}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Sheet>
   );
@@ -382,9 +447,9 @@ function ProfileSetupCard() {
   const [freq, setFreq] = useState<number | null>(5);
   return (
     <>
-      <Card className="mb-3 p-4 border-brand/40 bg-brand/5" data-testid="profile-setup">
-        <div className="font-semibold">Complete seu perfil</div>
-        <p className="mt-1 text-sm text-ink-400">Nome, medidas, objetivo e meta semanal. Leva 30 segundos.</p>
+      <Card className="mt-4 p-4" data-testid="profile-setup">
+        <div className="font-semibold text-[16px]">Complete seu perfil</div>
+        <p className="mt-1 text-[15px] text-muted">Nome, medidas, objetivo e meta semanal.</p>
         <Button variant="primary" className="mt-3 w-full" onClick={() => setOpen(true)}>
           Preencher perfil
         </Button>
@@ -416,10 +481,12 @@ function ProfileSetupCard() {
           </Button>
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div>
-            <label className="label">Nome</label>
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <label className="label" htmlFor="ps-name">
+              Nome
+            </label>
+            <input id="ps-name" className="field" value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="given-name" />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
@@ -436,14 +503,18 @@ function ProfileSetupCard() {
             </div>
           </div>
           <div>
-            <label className="label">Objetivo</label>
-            <input className="field" value={goal} onChange={(e) => setGoal(e.target.value)} />
+            <label className="label" htmlFor="ps-goal">
+              Objetivo
+            </label>
+            <input id="ps-goal" className="field" value={goal} onChange={(e) => setGoal(e.target.value)} />
           </div>
           <div>
-            <label className="label">Grupos musculares prioritários</label>
-            <input className="field" value={groups} onChange={(e) => setGroups(e.target.value)} placeholder="Ex.: Peito, Glúteos" />
+            <label className="label" htmlFor="ps-groups">
+              Grupos musculares prioritários
+            </label>
+            <input id="ps-groups" className="field" value={groups} onChange={(e) => setGroups(e.target.value)} placeholder="Ex.: Peito, Glúteos" />
           </div>
-          <p className="text-xs text-ink-400">Tudo pode ser alterado depois em Ajustes.</p>
+          <p className="text-[13px] text-muted">Tudo pode ser alterado depois em Ajustes.</p>
         </div>
       </Sheet>
     </>

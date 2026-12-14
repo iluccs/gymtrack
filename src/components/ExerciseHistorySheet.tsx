@@ -11,7 +11,7 @@ export function ExerciseHistorySheet({ name, onClose }: { name: string | null; o
   return (
     <Sheet open={!!name} onClose={onClose} title={name ?? ''} full>
       {hist.length === 0 ? (
-        <p className="text-sm text-ink-400 py-6 text-center">Nenhum registro deste exercício ainda.</p>
+        <p className="text-[15px] text-muted py-6 text-center">Nenhum registro deste exercício ainda.</p>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2 mb-4">
@@ -25,12 +25,12 @@ export function ExerciseHistorySheet({ name, onClose }: { name: string | null; o
               const vol = exerciseVolume(h.ex);
               return (
                 <Card key={h.sessionId + h.ex.id} className="p-3">
-                  <div className="flex justify-between text-sm">
+                  <div className="flex justify-between text-[15px]">
                     <span className="font-semibold">{formatLong(h.date)}</span>
-                    {vol > 0 && <span className="text-ink-400 text-xs">Volume {fmtNum(vol, 0)} kg</span>}
+                    {vol > 0 && <span className="text-muted text-[13px]">Volume {fmtNum(vol, 0)} kg</span>}
                   </div>
                   {h.ex.kind === 'cardio' ? (
-                    <div className="mt-1 text-sm text-ink-400">
+                    <div className="mt-1 text-[15px] text-muted">
                       {h.ex.cardio?.durationMin ?? '—'} min
                       {h.ex.cardio?.speed ? ` · ${fmtNum(h.ex.cardio.speed)} km/h` : ''}
                       {h.ex.cardio?.incline ? ` · ${fmtNum(h.ex.cardio.incline)}%` : ''}
@@ -41,33 +41,34 @@ export function ExerciseHistorySheet({ name, onClose }: { name: string | null; o
                       {h.ex.sets_log
                         .filter((s) => s.done)
                         .map((s, i) => (
-                          <span key={s.id} className="inline-flex items-center gap-1 rounded-lg bg-ink-800 px-2 py-1 text-xs tabular-nums">
-                            {s.isPR && <Trophy size={11} className="text-brand" />}
+                          <span key={s.id} className="inline-flex items-center gap-1 rounded-lg bg-elevated px-2 py-1 text-[13px] tnum">
+                            {s.isPR && <Trophy size={12} className="text-success" aria-label="recorde pessoal" />}
                             {i + 1}: {s.weight ? `${fmtNum(s.weight, 2)}${perSide ? '/l' : ''} kg × ` : ''}
                             {s.reps ?? (s.durationSec ? `${s.durationSec}s` : '—')}
                             {s.rir !== null ? ` @${s.rir}` : ''}
-                            {s.weight && s.reps ? <span className="text-ink-400"> ({fmtNum(e1rm(s.weight, s.reps), 0)})</span> : null}
+                            {s.weight && s.reps ? <span className="text-muted"> ({fmtNum(e1rm(s.weight, s.reps), 0)})</span> : null}
                           </span>
                         ))}
                     </div>
                   )}
-                  {h.ex.logNotes && <p className="mt-1.5 text-xs text-ink-400 italic">{h.ex.logNotes}</p>}
+                  {h.ex.logNotes && <p className="mt-1.5 text-[13px] text-muted italic">{h.ex.logNotes}</p>}
                 </Card>
               );
             })}
           </div>
-          <p className="mt-3 text-[11px] text-ink-400">Entre parênteses: 1RM estimado (Epley). "/l" = carga por lado.</p>
+          <p className="mt-3 text-[11px] text-muted">Entre parênteses: 1RM estimado (Epley). "/l" = carga por lado.</p>
         </>
       )}
     </Sheet>
   );
 }
 
-export function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+export function Stat({ label, value, accent, tone }: { label: string; value: string; accent?: boolean; tone?: 'brand' | 'success' }) {
+  const t = tone ?? (accent ? 'brand' : undefined);
   return (
-    <div className="rounded-xl bg-ink-900 border border-ink-700/60 p-2.5">
-      <div className="text-[11px] text-ink-400">{label}</div>
-      <div className={`mt-0.5 font-display text-lg font-bold tabular-nums ${accent ? 'text-brand' : ''}`}>{value}</div>
+    <div className="rounded-btn bg-surface px-3 py-2.5 min-w-0">
+      <div className="text-footnote text-muted truncate">{label}</div>
+      <div className={`mt-0.5 font-display text-[20px] font-semibold tnum truncate ${t === 'brand' ? 'text-brand-text' : t === 'success' ? 'text-success' : ''}`}>{value}</div>
     </div>
   );
 }

@@ -30,7 +30,7 @@ describe('importação do JSON anexado', () => {
     expect(p.name).toBe('Ficha de exemplo');
     expect(p.workouts).toHaveLength(3); // sábado e domingo são descanso (sem exercícios)
     expect(p.workouts.map((w) => w.weekdays)).toEqual([[0], [1], [2]]);
-    expect(p.workouts.reduce((a, w) => a + w.exercises.length, 0)).toBe(12);
+    expect(p.workouts.reduce((a, w) => a + w.exercises.length, 0)).toBe(14);
   });
   it('repetições mínimas, máximas, sugeridas, séries e descanso', () => {
     const a = p.workouts[0];
@@ -200,7 +200,7 @@ describe('correção da ficha já cadastrada', () => {
     const after = (await db.workouts.where('programId').equals(pid).toArray()).filter((w) => !w.deleted).sort((x, y) => x.order - y.order);
     expect(after.map((w) => w.id)).toEqual(ws.map((w) => w.id));
     expect(after[0].exercises.map((e) => e.id)).toEqual(a.exercises.map((e) => e.id)); // troca barra→halteres reaproveita o id
-    expect(r).toMatchObject({ workoutsAdded: 0, exercisesAdded: 0, exercisesRemoved: 0, exercisesUpdated: 12 });
+    expect(r).toMatchObject({ workoutsAdded: 0, exercisesAdded: 0, exercisesRemoved: 0, exercisesUpdated: 14 });
 
     // prescrição corrigida
     expect(after[0].exercises[0]).toMatchObject({ name: 'Supino reto com halteres', repsMin: 8, repsMax: 10, repsSuggested: 10, restSec: 120 });

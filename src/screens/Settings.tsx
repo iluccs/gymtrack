@@ -1,6 +1,6 @@
-import { Cloud, CloudOff, Download, FileJson, FileSpreadsheet, LogOut, RefreshCw, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Button, Card, NumField, Section, Toggle, confirmDialog, toast } from '../components/ui';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LogoMark } from '../components/Logo';
+import { ListRow, NumField, Segmented, Toggle, confirmDialog, toast } from '../components/ui';
 import { buildBackup, downloadText, historyCSV, isBackup, restoreBackup } from '../lib/backup';
 import { put, requestPersistentStorage } from '../lib/db';
 import { todayISO } from '../lib/dates';
@@ -8,6 +8,7 @@ import { useProfile } from '../lib/hooks';
 import { cloudEnabled, supabase } from '../lib/supabase';
 import { countPending, signOutAndWipe, subscribeSync, syncNow, type SyncState } from '../lib/sync';
 import type { Profile } from '../lib/types';
+import { cn } from '../lib/util';
 
 const STATE_LABEL: Record<SyncState, string> = {
   local: 'Modo local (sem nuvem configurada)',
@@ -17,6 +18,31 @@ const STATE_LABEL: Record<SyncState, string> = {
   offline: 'Offline — sincroniza ao reconectar',
   error: 'Erro na sincronização',
 };
+
+/** Grupo de lista estilo iOS: título discreto, linhas com divisores, nota opcional. */
+function Group({ title, note, children }: { title?: string; note?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mt-7">
+      {title && <h2 className="px-4 pb-1.5 text-footnote font-medium text-muted">{title}</h2>}
+      <div className="group-list">{children}</div>
+      {note && <p className="px-4 pt-1.5 text-[13px] text-subtle">{note}</p>}
+    </section>
+  );
+}
+
+/** Campo em linha (rótulo à esquerda, valor à direita). */
+function FieldRow({ label, children, htmlFor }: { label: string; children: ReactNode; htmlFor?: string }) {
+  return (
+    <div className="flex min-h-[52px] items-center gap-3 px-4 py-1.5">
+      <label htmlFor={htmlFor} className="w-[42%] shrink-0 text-[16px]">
+        {label}
+      </label>
+      <div className="flex-1 min-w-0">{children}</div>
+    </div>
+  );
+}
+
+const inlineInput = 'w-full min-h-[40px] bg-transparent text-right text-[16px] text-muted outline-none focus:text-fg placeholder:text-subtle';
 
 export function SettingsScreen() {
   const profile = useProfile();
@@ -41,186 +67,179 @@ export function SettingsScreen() {
     void navigator.storage?.persisted?.().then(setPersisted);
   }, []);
 
+  const signOut = async () => {
+    await syncNow();
+    const pending = await countPending();
+    const ok = await confirmDialog(
+      pending
+        ? { title: 'Há alterações não enviadas', message: `${pending} alteração(ões) ainda não chegaram à nuvem (sem conexão?). Ao sair, elas serão perdidas.\nConecte-se e sincronize antes, ou exporte um backup.`, confirmLabel: 'Sair mesmo assim', danger: true }
+        : { title: 'Sair da conta?', message: 'Seus dados estão salvos na nuvem. Eles serão removidos deste aparelho e voltam quando você entrar de novo.', confirmLabel: 'Sair' },
+    );
+    if (!ok) return;
+    await signOutAndWipe();
+    location.reload();
+  };
+
+  const syncTone = sync.state === 'error' ? 'text-danger' : sync.state === 'idle' ? 'text-success' : 'text-fg';
+
   return (
-    <div className="px-4 pb-6">
-      <header className="pt-safe pb-3">
-        <h1 className="font-display text-2xl font-bold">Ajustes</h1>
+    <div className="px-4 pb-8">
+      <header className="pt-safe pb-1">
+        <h1 className="mt-3 font-display text-title1 font-bold">Ajustes</h1>
       </header>
 
-      <Section title="Perfil">
-        <Card className="p-3 space-y-3">
-          <div>
-            <label className="label">Nome</label>
-            <input className="field" value={profile.name} onChange={(e) => save({ name: e.target.value })} />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="label">Altura (cm)</label>
-              <NumField label="Altura" value={profile.heightCm} onChange={(v) => save({ heightCm: v ?? 0 })} />
-            </div>
-            <div>
-              <label className="label">Peso inicial</label>
-              <NumField label="Peso inicial" value={profile.startWeightKg} onChange={(v) => save({ startWeightKg: v ?? 0 })} suffix="kg" />
-            </div>
-            <div>
-              <label className="label">Meta/semana</label>
-              <NumField label="Meta semanal" value={profile.weeklyGoal} onChange={(v) => save({ weeklyGoal: Math.min(7, Math.max(1, Math.round(v ?? 5))) })} decimal={false} />
-            </div>
-          </div>
-          <div>
-            <label className="label">Objetivo</label>
-            <input className="field" value={profile.goal} onChange={(e) => save({ goal: e.target.value })} />
-          </div>
-          <div>
-            <label className="label">Grupos prioritários (separados por vírgula)</label>
-            <input
-              className="field"
-              value={groups}
-              onChange={(e) => {
-                setGroups(e.target.value);
-                save({ priorityGroups: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) });
-              }}
-            />
-          </div>
-          <div>
-            <label className="label">Atividades complementares</label>
-            <input
-              className="field"
-              value={comp}
-              onChange={(e) => {
-                setComp(e.target.value);
-                save({ complementary: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) });
-              }}
-            />
-          </div>
-        </Card>
-      </Section>
+      <Group title="Perfil">
+        <FieldRow label="Nome" htmlFor="st-name">
+          <input id="st-name" className={inlineInput} value={profile.name} onChange={(e) => save({ name: e.target.value })} placeholder="Seu nome" autoComplete="given-name" />
+        </FieldRow>
+        <FieldRow label="Altura (cm)">
+          <NumField className="ml-auto w-24" label="Altura" value={profile.heightCm} onChange={(v) => save({ heightCm: v ?? 0 })} />
+        </FieldRow>
+        <FieldRow label="Peso inicial (kg)">
+          <NumField className="ml-auto w-24" label="Peso inicial" value={profile.startWeightKg} onChange={(v) => save({ startWeightKg: v ?? 0 })} />
+        </FieldRow>
+        <FieldRow label="Objetivo" htmlFor="st-goal">
+          <input id="st-goal" className={inlineInput} value={profile.goal} onChange={(e) => save({ goal: e.target.value })} placeholder="Ex.: Hipertrofia" />
+        </FieldRow>
+      </Group>
 
-      <Section title="Treino">
-        <Card className="px-3">
-          <div className="flex items-center gap-3 py-3">
-            <div className="flex-1">
-              <div className="text-sm font-medium">Descanso padrão</div>
-              <div className="text-xs text-ink-400">Usado quando o exercício não define descanso</div>
-            </div>
-            <NumField className="w-24" label="Descanso padrão" value={profile.settings.defaultRestSec} onChange={(v) => setS({ defaultRestSec: Math.max(0, Math.round(v ?? 90)) })} decimal={false} suffix="s" />
-          </div>
-          <div className="border-t border-ink-700/60" />
-          <Toggle checked={profile.settings.autoStartTimer} onChange={(v) => setS({ autoStartTimer: v })} label="Iniciar cronômetro ao concluir série" />
-          <div className="border-t border-ink-700/60" />
-          <Toggle checked={profile.settings.collapseOnComplete} onChange={(v) => setS({ collapseOnComplete: v })} label="Recolher exercício ao concluir" hint="E abrir o próximo pendente" />
-          <div className="border-t border-ink-700/60" />
-          <Toggle checked={profile.settings.sound} onChange={(v) => setS({ sound: v })} label="Aviso sonoro" />
-          <div className="border-t border-ink-700/60" />
-          <Toggle checked={profile.settings.vibration} onChange={(v) => setS({ vibration: v })} label="Vibração" hint="Não suportada pelo Safari no iPhone" />
-          <div className="border-t border-ink-700/60" />
-          <Toggle checked={profile.settings.theme === 'light'} onChange={(v) => setS({ theme: v ? 'light' : 'dark' })} label="Tema claro" />
-        </Card>
-      </Section>
-
-      <Section title="Nuvem e sincronização">
-        <Card className="p-3">
-          <div className="flex items-center gap-3">
-            {sync.state === 'idle' || sync.state === 'syncing' ? <Cloud size={20} className="text-brand" /> : <CloudOff size={20} className="text-ink-400" />}
-            <div className="flex-1">
-              <div className="text-sm font-semibold" data-testid="sync-state">
-                {STATE_LABEL[sync.state]}
-              </div>
-              <div className="text-xs text-ink-400">
-                {email ? `${email} · ` : ''}
-                {sync.lastSync ? `última: ${new Date(sync.lastSync).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}
-                {sync.pending ? ` · ${sync.pending} pendente(s)` : ''}
-              </div>
-              {sync.error && <div className="text-xs text-red-500 mt-1">{sync.error}</div>}
-            </div>
-          </div>
-          {cloudEnabled ? (
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button onClick={() => syncNow().then(() => toast('Sincronização concluída'))}>
-                <RefreshCw size={16} /> Sincronizar
-              </Button>
-              <Button
-                onClick={async () => {
-                  await syncNow();
-                  const pending = await countPending();
-                  const ok = await confirmDialog(
-                    pending
-                      ? { title: 'Há alterações não enviadas', message: `${pending} alteração(ões) ainda não chegaram à nuvem (sem conexão?). Ao sair, elas serão perdidas.\nConecte-se e sincronize antes, ou exporte um backup.`, confirmLabel: 'Sair mesmo assim', danger: true }
-                      : { title: 'Sair da conta?', message: 'Seus dados estão salvos na nuvem. Eles serão removidos deste aparelho e voltam quando você entrar de novo.', confirmLabel: 'Sair' },
-                  );
-                  if (!ok) return;
-                  await signOutAndWipe();
-                  location.reload();
-                }}
-              >
-                <LogOut size={16} /> Sair
-              </Button>
-            </div>
-          ) : (
-            <p className="mt-2 text-xs text-ink-400">Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY (veja o README) para ativar backup em nuvem e uso em vários aparelhos.</p>
-          )}
-          <div className="mt-3 text-xs text-ink-400">
-            Armazenamento persistente do navegador: {persisted === null ? '—' : persisted ? 'ativo' : 'não concedido'}
-            {!persisted && (
-              <button className="ml-2 text-brand font-semibold" onClick={() => requestPersistentStorage().then(setPersisted)}>
-                Solicitar
-              </button>
-            )}
-          </div>
-        </Card>
-      </Section>
-
-      <Section title="Backup">
-        <Card className="p-3 grid gap-2">
-          <Button
-            onClick={async () => {
-              downloadText(`replog-backup-${todayISO()}.json`, JSON.stringify(await buildBackup(), null, 2));
-            }}
-            data-testid="export-backup"
-          >
-            <FileJson size={16} /> Exportar backup (JSON)
-          </Button>
-          <Button onClick={() => fileRef.current?.click()}>
-            <Upload size={16} /> Restaurar backup
-          </Button>
-          <Button onClick={async () => downloadText(`replog-historico-${todayISO()}.csv`, '﻿' + (await historyCSV()), 'text/csv')}>
-            <FileSpreadsheet size={16} /> Exportar histórico (CSV)
-          </Button>
+      <Group title="Preferências de treino" note="Os grupos prioritários aparecem em destaque na Evolução. Separe por vírgula.">
+        <FieldRow label="Meta semanal">
+          <NumField className="ml-auto w-24" label="Meta semanal" value={profile.weeklyGoal} onChange={(v) => save({ weeklyGoal: Math.min(7, Math.max(1, Math.round(v ?? 5))) })} decimal={false} />
+        </FieldRow>
+        <FieldRow label="Grupos prioritários" htmlFor="st-groups">
           <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            data-testid="restore-file"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (!f) return;
-              try {
-                const data = JSON.parse(await f.text());
-                if (!isBackup(data)) throw new Error('Arquivo não é um backup do RepLog.');
-                const total = Object.values(data.data).reduce((a, l) => a + (l?.length ?? 0), 0);
-                if (!(await confirmDialog({ title: 'Restaurar backup?', message: `${total} registros de ${new Date(data.exportedAt).toLocaleString('pt-BR')}.\nRegistros com o mesmo identificador serão substituídos; os demais são mantidos.`, confirmLabel: 'Restaurar' }))) return;
-                await restoreBackup(data);
-                toast('Backup restaurado');
-              } catch (err) {
-                toast(err instanceof Error ? err.message : 'Falha ao restaurar');
-              }
+            id="st-groups"
+            className={inlineInput}
+            value={groups}
+            placeholder="Peito, Glúteos"
+            onChange={(e) => {
+              setGroups(e.target.value);
+              save({ priorityGroups: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) });
             }}
           />
-        </Card>
-      </Section>
+        </FieldRow>
+        <FieldRow label="Complementares" htmlFor="st-comp">
+          <input
+            id="st-comp"
+            className={inlineInput}
+            value={comp}
+            placeholder="Corrida, yoga"
+            onChange={(e) => {
+              setComp(e.target.value);
+              save({ complementary: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) });
+            }}
+          />
+        </FieldRow>
+        <Toggle checked={profile.settings.collapseOnComplete} onChange={(v) => setS({ collapseOnComplete: v })} label="Avançar ao concluir exercício" hint="Abre o próximo exercício pendente" />
+      </Group>
 
-      <Section title="Instalar no iPhone">
-        <Card className="p-3 text-sm text-ink-400 space-y-1">
-          <p>1. Abra o RepLog no Safari.</p>
-          <p>
-            2. Toque em Compartilhar <Download size={12} className="inline" /> e depois em “Adicionar à Tela de Início”.
-          </p>
+      <Group title="Aparência">
+        <div className="px-4 py-3">
+          <Segmented
+            label="Tema"
+            value={profile.settings.theme === 'light' ? 'light' : 'dark'}
+            onChange={(v) => setS({ theme: v })}
+            options={[
+              { value: 'dark', label: 'Escuro' },
+              { value: 'light', label: 'Claro' },
+            ]}
+          />
+        </div>
+      </Group>
+
+      <Group title="Cronômetro" note="No iPhone, o Safari não oferece vibração; o aviso sonoro toca com o app aberto.">
+        <FieldRow label="Descanso padrão">
+          <NumField className="ml-auto w-24" label="Descanso padrão" value={profile.settings.defaultRestSec} onChange={(v) => setS({ defaultRestSec: Math.max(0, Math.round(v ?? 90)) })} decimal={false} suffix="s" />
+        </FieldRow>
+        <Toggle checked={profile.settings.autoStartTimer} onChange={(v) => setS({ autoStartTimer: v })} label="Iniciar ao concluir série" />
+        <Toggle checked={profile.settings.sound} onChange={(v) => setS({ sound: v })} label="Aviso sonoro" />
+        <Toggle checked={profile.settings.vibration} onChange={(v) => setS({ vibration: v })} label="Vibração" hint="Somente onde o aparelho suporta" />
+      </Group>
+
+      <Group
+        title="Dados e sincronização"
+        note={!cloudEnabled ? 'Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY (veja o README) para ativar a nuvem e o uso em vários aparelhos.' : undefined}
+      >
+        <ListRow
+          label={
+            <span className={cn('font-medium', syncTone)} data-testid="sync-state">
+              {STATE_LABEL[sync.state]}
+            </span>
+          }
+          hint={
+            email || sync.lastSync || sync.pending || sync.error ? (
+              <>
+                {[email, sync.lastSync ? `última: ${new Date(sync.lastSync).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : null, sync.pending ? `${sync.pending} alteração(ões) ainda não enviada(s)` : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+                {sync.error && <span className="block text-danger">{sync.error}</span>}
+              </>
+            ) : undefined
+          }
+        />
+        {cloudEnabled && <ListRow label={<span className="text-brand-text">Sincronizar agora</span>} chevron={false} onClick={() => syncNow().then(() => toast('Sincronização concluída'))} />}
+        <ListRow
+          label="Armazenamento persistente"
+          hint="Evita que o navegador apague os dados por falta de espaço"
+          value={persisted === null ? '—' : persisted ? 'Ativo' : 'Solicitar'}
+          onClick={persisted ? undefined : () => requestPersistentStorage().then(setPersisted)}
+          chevron={false}
+        />
+      </Group>
+
+      <Group title="Backup e restauração" note="O backup inclui fichas, sessões, medidas e perfil. Restaurar substitui apenas registros com o mesmo identificador.">
+        <ListRow
+          label="Exportar backup (JSON)"
+          data-testid="export-backup"
+          onClick={async () => {
+            downloadText(`gymtrack-backup-${todayISO()}.json`, JSON.stringify(await buildBackup(), null, 2));
+          }}
+        />
+        <ListRow label="Restaurar backup" onClick={() => fileRef.current?.click()} />
+        <ListRow label="Exportar histórico (CSV)" onClick={async () => downloadText(`gymtrack-historico-${todayISO()}.csv`, '﻿' + (await historyCSV()), 'text/csv')} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          data-testid="restore-file"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            try {
+              const data = JSON.parse(await f.text());
+              if (!isBackup(data)) throw new Error('Arquivo não é um backup do GymTrack.');
+              const total = Object.values(data.data).reduce((a, l) => a + (l?.length ?? 0), 0);
+              if (!(await confirmDialog({ title: 'Restaurar backup?', message: `${total} registros de ${new Date(data.exportedAt).toLocaleString('pt-BR')}.\nRegistros com o mesmo identificador serão substituídos; os demais são mantidos.`, confirmLabel: 'Restaurar' }))) return;
+              await restoreBackup(data);
+              toast('Backup restaurado');
+            } catch (err) {
+              toast(err instanceof Error ? err.message : 'Falha ao restaurar');
+            }
+          }}
+        />
+      </Group>
+
+      <Group title="Instalar no iPhone">
+        <div className="px-4 py-3 text-[15px] text-muted space-y-1">
+          <p>1. Abra o GymTrack no Safari.</p>
+          <p>2. Toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
           <p>3. Abra pelo ícone: o app roda em tela cheia e funciona offline.</p>
-        </Card>
-        <p className="mt-4 text-center text-[11px] text-ink-400">RepLog 1.0 · dados salvos neste aparelho{cloudEnabled ? ' e na sua nuvem' : ''}</p>
-      </Section>
+        </div>
+      </Group>
+
+      {cloudEnabled && (
+        <Group title="Conta" note="Ao sair, os dados são removidos deste aparelho e voltam quando você entrar de novo.">
+          <ListRow label="Sair da conta" danger chevron={false} onClick={signOut} />
+        </Group>
+      )}
+
+      <div className="mt-10 flex flex-col items-center gap-2 text-center">
+        <LogoMark size={28} />
+        <p className="text-[12px] text-subtle">GymTrack 1.0 · dados salvos neste aparelho{cloudEnabled ? ' e na sua nuvem' : ''}</p>
+      </div>
     </div>
   );
 }

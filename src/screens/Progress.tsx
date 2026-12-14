@@ -1,21 +1,22 @@
-import { Ruler, Trash2, Trophy, TrendingDown, TrendingUp } from 'lucide-react';
+import { Trash2, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Stat } from '../components/ExerciseHistorySheet';
-import { Button, Card, Chip, NumField, Section, Sheet, confirmDialog, toast } from '../components/ui';
+import { Button, Card, Chip, NumField, Section, Segmented, Sheet, Skeleton, confirmDialog, toast } from '../components/ui';
 import { put, softDelete } from '../lib/db';
 import { MONTHS, addDays, formatShort, todayISO, weekStart } from '../lib/dates';
-import { useAllSessions, useMeasurements, useProfile } from '../lib/hooks';
-import { bestOf, doneSets, e1rm, exerciseVolume, type ExercisePerf } from '../lib/repo';
+import { useActiveProgram, useAllSessions, useMeasurements, useProfile } from '../lib/hooks';
+import { bestOf, completedDates, doneSets, e1rm, exerciseVolume, weekStreak, type ExercisePerf } from '../lib/repo';
 import type { BodyMeasurement, Session } from '../lib/types';
-import { fmtNum, normalizeName, uid } from '../lib/util';
+import { cn, fmtNum, normalizeName, uid } from '../lib/util';
 
-const BRAND = '#FF7A1A';
 type Range = 7 | 30 | 90 | 0;
 
 function useChartColors() {
   const dark = useProfile().settings.theme !== 'light';
-  return { grid: dark ? '#2a2a30' : '#e2e2e8', tick: dark ? '#9292a0' : '#6c6c76', tipBg: dark ? '#1c1c20' : '#ffffff', tipBorder: dark ? '#3a3a42' : '#dcdce2', text: dark ? '#f6f6f8' : '#101014', muted: dark ? '#6c6c78' : '#a8a8b2' };
+  return dark
+    ? { brand: '#FF7825', success: '#34D399', grid: '#292C32', tick: '#A1A1AA', tipBg: '#1B1D21', tipBorder: '#292C32', text: '#F5F5F5', muted: '#777B84' }
+    : { brand: '#E8661A', success: '#047857', grid: '#E2E4E8', tick: '#61656D', tipBg: '#FFFFFF', tipBorder: '#E2E4E8', text: '#17181B', muted: '#8A8E96' };
 }
 
 function ChartBox({ children, h = 180 }: { children: React.ReactElement; h?: number }) {
@@ -105,6 +106,7 @@ export default function Progress() {
   const profile = useProfile();
   const measures = useMeasurements() ?? [];
   const c = useChartColors();
+  const active = useActiveProgram();
   const [range, setRange] = useState<Range>(30);
   const [exKey, setExKey] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState(false);
@@ -155,38 +157,63 @@ export default function Progress() {
 
   const mData = measures.filter((m) => m[metric] !== null && (!range || m.date >= from)).map((m) => ({ label: formatShort(m.date), v: m[metric] as number }));
 
-  if (all === undefined) return <div className="p-6 text-ink-400">Carregando…</div>;
+  if (all === undefined)
+    return (
+      <div className="px-4 pt-safe space-y-3" aria-busy="true" aria-label="Carregando evolução">
+        <Skeleton className="mt-3 h-8 w-40" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-24 rounded-card" />
+        <Skeleton className="h-52 rounded-card" />
+      </div>
+    );
+
+  // Consistência: treinos concluídos ÷ meta semanal no período (dados reais, sem projeção).
+  const goal = profile.weeklyGoal || 5;
+  const weeksInRange = Math.max(1, days / 7);
+  const consistency = Math.min(100, Math.round((totalCompleted / (goal * weeksInRange)) * 100));
+  const streak = weekStreak(completedDates(sessions), goal, today);
+  const totalVolume = weeks.reduce((a, w) => a + w.volume, 0);
+  // Séries planejadas por grupo (ficha ativa) × semanas do período
+  const plannedPerWeek = (g: string) =>
+    (active?.workouts ?? []).reduce((a, w) => a + w.exercises.filter((e) => normalizeName(e.muscleGroup) === normalizeName(g)).reduce((b, e) => b + (e.kind === 'cardio' ? 0 : e.sets ?? 0), 0), 0);
+  const doneByGroup = (g: string) => setsByGroup.find((x) => normalizeName(x.label) === normalizeName(g))?.series ?? 0;
 
   return (
     <div className="px-4 pb-6">
       <header className="pt-safe pb-3">
-        <h1 className="font-display text-2xl font-bold">Evolução</h1>
+        <h1 className="mt-3 font-display text-title1 font-bold">Evolução</h1>
       </header>
-      <div className="sticky top-0 z-10 -mx-4 px-4 py-2 bg-ink-950/90 backdrop-blur flex gap-1.5">
-        {([7, 30, 90, 0] as Range[]).map((r) => (
-          <Chip key={r} active={range === r} onClick={() => setRange(r)}>
-            {r ? `${r} dias` : 'Tudo'}
-          </Chip>
-        ))}
+      <div className="mt-1">
+        <Segmented<Range>
+          label="Período"
+          value={range}
+          onChange={setRange}
+          options={([7, 30, 90, 0] as Range[]).map((r) => ({ value: r, label: r ? `${r} dias` : 'Tudo' }))}
+        />
       </div>
 
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        <Stat label="Treinos" value={String(totalCompleted)} accent />
-        <Stat label="Por semana" value={fmtNum((totalCompleted / days) * 7, 1)} />
-        <Stat label="Aeróbico" value={`${totalCardio} min`} />
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Stat label="Treinos concluídos" value={String(totalCompleted)} />
+        <Stat label="Consistência" value={`${consistency}%`} tone={consistency >= 100 ? 'success' : undefined} />
+        <Stat label="Volume" value={`${fmtNum(totalVolume / 1000, 1)} t`} />
+        <Stat label="Sequência" value={`${streak} ${streak === 1 ? 'semana' : 'semanas'}`} tone={streak > 0 ? 'success' : undefined} />
       </div>
+      <p className="mt-2 px-1 text-[13px] text-subtle">
+        Consistência: treinos concluídos em relação à meta de {goal} por semana. Sequência: semanas seguidas com a meta atingida.
+        {totalCardio > 0 ? ` Aeróbico no período: ${totalCardio} min.` : ''}
+      </p>
 
-      {/* Destaque: peito e glúteos */}
-      <Section title={`Destaque · ${profile.priorityGroups.join(' e ') || 'prioridades'}`}>
+      {profile.priorityGroups.length > 0 && (
+      <Section title="Grupos prioritários">
         {profile.priorityGroups.map((g) => {
           const exs = [...byEx.values()].filter((v) => normalizeName(v.group) === normalizeName(g));
           return (
-            <Card key={g} className="p-3 mb-2">
-              <div className="font-semibold mb-2">{g}</div>
+            <Card key={g} className="p-4 mb-2">
+              <GroupBar group={g} done={doneByGroup(g)} planned={Math.round(plannedPerWeek(g) * weeksInRange)} />
               {exs.length === 0 ? (
-                <p className="text-xs text-ink-400">Sem registros no período.</p>
+                <p className="mt-3 text-[14px] text-muted">Sem registros no período.</p>
               ) : (
-                <div className="space-y-2">
+                <div className="mt-3 space-y-1">
                   {exs.map((v) => {
                     const ws = v.perfs.map(topWeight).filter((x): x is number => x !== null);
                     const rs = v.perfs.map(topReps).filter((x): x is number => x !== null);
@@ -195,15 +222,14 @@ export default function Progress() {
                     const last = useW ? ws[ws.length - 1] : rs[rs.length - 1];
                     const delta = last - first;
                     return (
-                      <button key={v.name} className="w-full flex items-center gap-2 text-left" onClick={() => setExKey(normalizeName(v.name))}>
-                        <span className="flex-1 text-sm truncate">{v.name}</span>
-                        <span className="text-xs text-ink-400 tabular-nums">
-                          {fmtNum(first, 1)} → <b className="text-ink-100">{fmtNum(last, 1)}</b> {useW ? 'kg' : 'reps'}
+                      <button key={v.name} className="w-full flex min-h-[40px] items-center gap-2 text-left" onClick={() => setExKey(normalizeName(v.name))}>
+                        <span className="flex-1 text-[14px] truncate">{v.name}</span>
+                        <span className="text-[13px] text-muted tnum">
+                          {fmtNum(first, 1)} → <b className="text-fg font-semibold">{fmtNum(last, 1)}</b> {useW ? 'kg' : 'reps'}
                         </span>
-                        <span className={`flex items-center gap-0.5 text-xs font-bold tabular-nums w-14 justify-end ${delta > 0 ? 'text-brand' : 'text-ink-400'}`}>
-                          {delta > 0 ? <TrendingUp size={12} /> : delta < 0 ? <TrendingDown size={12} /> : null}
+                        <span className={cn('w-12 text-right text-[13px] font-semibold tnum', delta > 0 ? 'text-success' : 'text-subtle')}>
                           {delta > 0 ? '+' : ''}
-                          {fmtNum(delta, 1)}
+                          {delta === 0 ? '=' : fmtNum(delta, 1)}
                         </span>
                       </button>
                     );
@@ -214,16 +240,16 @@ export default function Progress() {
           );
         })}
       </Section>
+      )}
 
       <Section title="Carga por exercício">
         {!sel ? (
-          <Card className="p-4 text-sm text-ink-400">Registre séries com carga para ver a evolução.</Card>
+          <Card className="p-4 text-[15px] text-muted">Registre séries com carga para ver a evolução.</Card>
         ) : (
           <Card className="p-3">
-            <select className="field mb-3 text-sm" value={selKey ?? ''} onChange={(e) => setExKey(e.target.value)} aria-label="Exercício">
+            <select className="field mb-3 text-[15px]" value={selKey ?? ''} onChange={(e) => setExKey(e.target.value)} aria-label="Exercício">
               {exList.map(([k, v]) => (
                 <option key={k} value={k}>
-                  {isPriority(v.group) ? '★ ' : ''}
                   {v.name}
                 </option>
               ))}
@@ -234,16 +260,16 @@ export default function Progress() {
                 {selHasWeight ? (
                   <>
                     <Line type="monotone" dataKey="e1rm" name="1RM estimado" stroke={c.muted} strokeWidth={2} strokeDasharray="4 3" dot={false} connectNulls />
-                    <Line type="monotone" dataKey="carga" name="Carga máxima" stroke={BRAND} strokeWidth={2} dot={{ r: 4, fill: BRAND, strokeWidth: 2, stroke: c.tipBg }} activeDot={{ r: 6 }} connectNulls />
+                    <Line type="monotone" dataKey="carga" name="Carga máxima" stroke={c.brand} strokeWidth={2} dot={{ r: 4, fill: c.brand, strokeWidth: 2, stroke: c.tipBg }} activeDot={{ r: 6 }} connectNulls />
                   </>
                 ) : (
-                  <Line type="monotone" dataKey="reps" name="Repetições" stroke={BRAND} strokeWidth={2} dot={{ r: 4, fill: BRAND }} connectNulls />
+                  <Line type="monotone" dataKey="reps" name="Repetições" stroke={c.brand} strokeWidth={2} dot={{ r: 4, fill: c.brand }} connectNulls />
                 )}
               </LineChart>
             </ChartBox>
             {selHasWeight && (
-              <div className="mt-2 flex gap-4 text-[11px] text-ink-400">
-                <span className="flex items-center gap-1.5"><span className="w-4 h-0.5" style={{ background: BRAND }} /> Carga máxima</span>
+              <div className="mt-2 flex gap-4 text-[11px] text-muted">
+                <span className="flex items-center gap-1.5"><span className="w-4 h-0.5" style={{ background: c.brand }} /> Carga máxima</span>
                 <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed" style={{ borderColor: c.muted }} /> 1RM estimado</span>
               </div>
             )}
@@ -256,7 +282,7 @@ export default function Progress() {
           <ChartBox>
             <BarChart data={weeks} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               {axes(c)}
-              <Bar dataKey="volume" name="Volume" fill={BRAND} radius={[4, 4, 0, 0]} maxBarSize={28} />
+              <Bar dataKey="volume" name="Volume" fill={c.brand} radius={[4, 4, 0, 0]} maxBarSize={28} />
             </BarChart>
           </ChartBox>
         </Card>
@@ -268,7 +294,7 @@ export default function Progress() {
             <BarChart data={weeks} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               {axes(c)}
               <ReferenceLine y={profile.weeklyGoal} stroke={c.tick} strokeDasharray="4 4" label={{ value: `meta ${profile.weeklyGoal}`, fill: c.tick, fontSize: 10, position: 'insideTopRight' }} />
-              <Bar dataKey="workouts" name="Treinos" fill={BRAND} radius={[4, 4, 0, 0]} maxBarSize={28} />
+              <Bar dataKey="workouts" name="Treinos" fill={c.success} radius={[4, 4, 0, 0]} maxBarSize={28} />
             </BarChart>
           </ChartBox>
         </Card>
@@ -280,7 +306,7 @@ export default function Progress() {
             <ChartBox h={150}>
               <BarChart data={months} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
                 {axes(c)}
-                <Bar dataKey="treinos" name="Treinos" fill={BRAND} radius={[4, 4, 0, 0]} maxBarSize={36} />
+                <Bar dataKey="treinos" name="Treinos" fill={c.success} radius={[4, 4, 0, 0]} maxBarSize={36} />
               </BarChart>
             </ChartBox>
           </Card>
@@ -290,7 +316,7 @@ export default function Progress() {
       <Section title="Séries por grupo muscular">
         <Card className="p-3">
           {setsByGroup.length === 0 ? (
-            <p className="text-sm text-ink-400">Sem séries no período.</p>
+            <p className="text-[15px] text-muted">Sem séries no período.</p>
           ) : (
             <ChartBox h={Math.max(120, setsByGroup.length * 30)}>
               <BarChart data={setsByGroup} layout="vertical" margin={{ top: 0, right: 24, bottom: 0, left: 8 }}>
@@ -298,7 +324,7 @@ export default function Progress() {
                 <XAxis type="number" tick={{ fill: c.tick, fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
                 <YAxis type="category" dataKey="label" tick={{ fill: c.tick, fontSize: 11 }} tickLine={false} axisLine={false} width={86} />
                 <Tooltip cursor={{ fill: c.grid, opacity: 0.4 }} contentStyle={{ background: c.tipBg, border: `1px solid ${c.tipBorder}`, borderRadius: 12, fontSize: 12, color: c.text }} formatter={(v: unknown) => [`${v} séries`, '']} separator="" />
-                <Bar dataKey="series" name="Séries" fill={BRAND} radius={[0, 4, 4, 0]} maxBarSize={18} />
+                <Bar dataKey="series" name="Séries" fill={c.brand} radius={[0, 4, 4, 0]} maxBarSize={18} />
               </BarChart>
             </ChartBox>
           )}
@@ -310,28 +336,28 @@ export default function Progress() {
           <ChartBox h={150}>
             <BarChart data={weeks} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               {axes(c, ' min')}
-              <Bar dataKey="cardioMin" name="Aeróbico" fill={BRAND} radius={[4, 4, 0, 0]} maxBarSize={28} />
+              <Bar dataKey="cardioMin" name="Aeróbico" fill={c.brand} radius={[4, 4, 0, 0]} maxBarSize={28} />
             </BarChart>
           </ChartBox>
         </Card>
       </Section>
 
       <Section title="Esta semana × semana passada">
-        <Card className="divide-y divide-ink-700/60">
+        <Card className="divide-y divide-line">
           {([
             ['Treinos', thisW.workouts, lastW.workouts, ''],
             ['Séries', thisW.sets, lastW.sets, ''],
             ['Volume', thisW.volume, lastW.volume, ' kg'],
             ['Aeróbico', thisW.cardioMin, lastW.cardioMin, ' min'],
           ] as const).map(([l, a, b, u]) => (
-            <div key={l} className="flex items-center p-3 text-sm">
-              <span className="flex-1 text-ink-400">{l}</span>
-              <span className="w-24 text-right tabular-nums text-ink-400">{fmtNum(b, 0)}{u}</span>
-              <span className="w-24 text-right tabular-nums font-bold">{fmtNum(a, 0)}{u}</span>
-              <span className={`w-12 text-right text-xs font-bold tabular-nums ${a > b ? 'text-brand' : 'text-ink-400'}`}>{a === b ? '=' : a > b ? '▲' : '▼'}</span>
+            <div key={l} className="flex items-center p-3 text-[15px]">
+              <span className="flex-1 text-muted">{l}</span>
+              <span className="w-24 text-right tnum text-muted">{fmtNum(b, 0)}{u}</span>
+              <span className="w-24 text-right tnum font-bold">{fmtNum(a, 0)}{u}</span>
+              <span className={cn('w-12 text-right text-[13px] font-semibold tnum', a > b ? 'text-success' : 'text-subtle')} aria-label={a === b ? 'igual' : a > b ? 'maior' : 'menor'}>{a === b ? '=' : a > b ? '+' + fmtNum(a - b, 0) : '−' + fmtNum(b - a, 0)}</span>
             </div>
           ))}
-          <div className="flex p-2 text-[10px] uppercase text-ink-400">
+          <div className="flex px-3 py-2 text-[12px] text-subtle">
             <span className="flex-1" />
             <span className="w-24 text-right">passada</span>
             <span className="w-24 text-right">atual</span>
@@ -342,17 +368,17 @@ export default function Progress() {
 
       <Section title="Recordes pessoais">
         {prs.length === 0 ? (
-          <Card className="p-4 text-sm text-ink-400">Seus recordes aparecem aqui conforme você registra cargas.</Card>
+          <Card className="p-4 text-[15px] text-muted">Seus recordes aparecem aqui conforme você registra cargas.</Card>
         ) : (
-          <Card className="divide-y divide-ink-700/60">
+          <Card className="divide-y divide-line">
             {prs.slice(0, 30).map((p) => (
               <div key={p.name} className="flex items-center gap-2 p-3">
-                <Trophy size={15} className={isPriority(p.group) ? 'text-brand' : 'text-ink-400'} />
-                <span className="flex-1 text-sm truncate">{p.name}</span>
-                <span className="text-sm font-bold tabular-nums">
+                <Trophy size={15} className="text-success shrink-0" aria-hidden="true" />
+                <span className="flex-1 text-[15px] truncate">{p.name}</span>
+                <span className="text-[15px] font-bold tnum">
                   {p.best.maxWeight !== null ? `${fmtNum(p.best.maxWeight, 2)} kg × ${p.best.maxWeightReps ?? '—'}` : `${p.best.maxReps} reps`}
                 </span>
-                {p.best.date && <span className="text-[11px] text-ink-400 w-11 text-right">{formatShort(p.best.date)}</span>}
+                {p.best.date && <span className="text-[11px] text-muted w-11 text-right">{formatShort(p.best.date)}</span>}
               </div>
             ))}
           </Card>
@@ -362,8 +388,8 @@ export default function Progress() {
       <Section
         title="Peso e medidas corporais"
         action={
-          <button className="flex items-center gap-1 text-xs font-semibold text-brand" onClick={() => setMeasuring(true)}>
-            <Ruler size={14} /> Registrar
+          <button type="button" className="min-h-[44px] text-[15px] font-semibold text-brand-text" onClick={() => setMeasuring(true)}>
+            Registrar
           </button>
         }
       >
@@ -376,28 +402,28 @@ export default function Progress() {
         </div>
         <Card className="p-3">
           {mData.length === 0 ? (
-            <p className="text-sm text-ink-400">
+            <p className="text-[15px] text-muted">
               Nenhum registro de {METRICS[metric].toLowerCase()}{range ? ' no período' : ''}. {metric === 'weightKg' && profile.startWeightKg > 0 && `Peso inicial no perfil: ${fmtNum(profile.startWeightKg)} kg.`}
             </p>
           ) : (
             <ChartBox h={170}>
               <LineChart data={mData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
                 {axes(c, metric === 'weightKg' ? ' kg' : ' cm')}
-                <Line type="monotone" dataKey="v" name={METRICS[metric]} stroke={BRAND} strokeWidth={2} dot={{ r: 4, fill: BRAND }} />
+                <Line type="monotone" dataKey="v" name={METRICS[metric]} stroke={c.brand} strokeWidth={2} dot={{ r: 4, fill: c.brand }} />
               </LineChart>
             </ChartBox>
           )}
         </Card>
         {measures.length > 0 && (
-          <Card className="mt-2 divide-y divide-ink-700/60">
+          <Card className="mt-2 divide-y divide-line">
             {[...measures].reverse().slice(0, 12).map((m) => (
-              <div key={m.id} className="flex items-center gap-2 p-3 text-xs">
+              <div key={m.id} className="flex items-center gap-2 p-3 text-[13px]">
                 <span className="font-semibold w-12">{formatShort(m.date)}</span>
-                <span className="flex-1 text-ink-400 truncate">
+                <span className="flex-1 text-muted truncate">
                   {(Object.keys(METRICS) as (keyof typeof METRICS)[]).filter((k) => m[k] !== null).map((k) => `${METRICS[k]} ${fmtNum(m[k] as number)}`).join(' · ')}
                 </span>
                 <button
-                  className="p-1 text-ink-400"
+                  className="p-1 text-muted"
                   aria-label="Excluir medida"
                   onClick={async () => {
                     if (await confirmDialog({ title: 'Excluir este registro de medidas?', confirmLabel: 'Excluir', danger: true })) await softDelete('measurements', m.id);
@@ -454,7 +480,27 @@ function MeasureSheet({ open, onClose }: { open: boolean; onClose: () => void })
           </div>
         ))}
       </div>
-      <p className="mt-3 text-xs text-ink-400">Todos os campos são opcionais.</p>
+      <p className="mt-3 text-[13px] text-muted">Todos os campos são opcionais.</p>
     </Sheet>
+  );
+}
+
+/** Séries registradas × planejadas para um grupo prioritário. */
+function GroupBar({ group, done, planned }: { group: string; done: number; planned: number }) {
+  const pct = planned > 0 ? Math.min(100, (done / planned) * 100) : done > 0 ? 100 : 0;
+  const reached = planned > 0 && done >= planned;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-semibold text-[16px]">{group}</span>
+        <span className="text-[14px] text-muted tnum">
+          <b className={cn('font-semibold', reached ? 'text-success' : 'text-fg')}>{done}</b>
+          {planned > 0 ? ` de ${planned} séries planejadas` : ' séries'}
+        </span>
+      </div>
+      <div className="mt-2 h-2 rounded-full bg-elevated overflow-hidden" role="img" aria-label={`${group}: ${done} de ${planned} séries`}>
+        <div className={cn('h-full rounded-full', reached ? 'bg-success' : 'bg-brand')} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }
