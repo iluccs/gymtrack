@@ -84,7 +84,11 @@ export function useExerciseLog({
     setSet(i, { ...patch, done: v, doneAt: v ? Date.now() : undefined });
     if (v) {
       if (settings.vibration) haptic();
-      if (settings.autoStartTimer) restTimer.start(ex.restSec ?? settings.defaultRestSec, ex.name);
+      if (settings.autoStartTimer) {
+        const next = ex.sets_log.findIndex((set, j) => j !== i && !set.done);
+        restTimer.start(ex.restSec ?? settings.defaultRestSec, ex.name,
+          next < 0 ? 'Séries concluídas' : 'Série ' + (next + 1) + ' de ' + ex.sets_log.length);
+      }
     }
   };
   const toggleExercise = (v: boolean) => {

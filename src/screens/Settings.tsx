@@ -1,3 +1,4 @@
+import { RestNotifications } from '../components/RestNotifications';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogoMark } from '../components/Logo';
 import { PasswordForm } from '../components/PasswordForm';
@@ -150,7 +151,8 @@ export function SettingsScreen() {
         </div>
       </Group>
 
-      <Group title="Cronômetro" note="No iPhone, o Safari não oferece vibração; o aviso sonoro toca com o app aberto.">
+      <Group title="Cronômetro" note="No iPhone, o som das notificações depende dos ajustes do sistema.">
+        <RestNotifications />
         <FieldRow label="Descanso padrão">
           <NumField className="ml-auto w-24" label="Descanso padrão" value={profile.settings.defaultRestSec} onChange={(v) => setS({ defaultRestSec: Math.max(0, Math.round(v ?? 90)) })} decimal={false} suffix="s" />
         </FieldRow>

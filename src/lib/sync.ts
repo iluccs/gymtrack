@@ -1,3 +1,4 @@
+import { disableAlerts } from './restAlerts';
 // Sincronização offline-first entre IndexedDB (Dexie) e Supabase.
 //
 // Modelo: cada registro local vira uma linha em `gymtrack_records` (id, collection, data jsonb,
@@ -42,6 +43,7 @@ const OWNER_KEY = 'owner_user_id';
 
 /** Apaga todos os dados deste aparelho (treinos, fichas, perfil, cursor de sync). */
 export async function wipeLocalData(): Promise<void> {
+  await disableAlerts().catch(() => {});
   await db.transaction('rw', db.tables, async () => {
     for (const t of db.tables) await t.clear();
   });

@@ -1,3 +1,5 @@
+import { toast } from './ui';
+import { hasAlert } from '../lib/restAlerts';
 import { Pause, Play, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -36,6 +38,11 @@ function Ring({ size, stroke, frac, done }: { size: number; stroke: number; frac
  */
 export function RestTimerBar() {
   const t = useRestTimer();
+  useEffect(() => {
+    const warn = () => toast('Não foi possível atualizar o aviso. Mantenha o app aberto. Limite de 4min30.');
+    window.addEventListener('rest-alert-error', warn);
+    return () => window.removeEventListener('rest-alert-error', warn);
+  }, []);
   const executing = useExecuting();
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -104,7 +111,7 @@ export function RestTimerBar() {
             {!done && (
               <span className="mt-0.5 block truncate text-[12px] text-muted">
                 {t.paused ? 'Pausado · ' : ''}
-                {t.label}
+                {t.endAt && hasAlert(t.endAt) ? '🔔 ' : ''}{t.label}
               </span>
             )}
           </span>

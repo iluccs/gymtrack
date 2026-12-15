@@ -28,6 +28,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['/rest-push.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mjs}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',

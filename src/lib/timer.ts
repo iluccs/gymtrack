@@ -1,3 +1,4 @@
+import { alertsOn, hasAlert, scheduleAlert } from './restAlerts';
 // Cronômetro de descanso baseado em timestamps.
 // O tempo restante é sempre calculado como (endAt - agora), então continua correto
 // depois de bloquear o iPhone ou trocar de app (o Safari pausa o JavaScript em
@@ -12,6 +13,7 @@ export interface TimerState {
   label: string;
   finishedAt: number | null;
   alerted: boolean;
+  nextSet?: string;
 }
 
 const KEY = 'gymtrack-timer';
@@ -28,6 +30,12 @@ function load(): TimerState {
 let state: TimerState = typeof localStorage !== 'undefined' ? load() : empty;
 const subs = new Set<() => void>();
 function set(s: TimerState) {
+  if (alertsOn() && s.endAt !== state.endAt && !s.finishedAt) {
+    const body = s.label + (s.nextSet ? ' · ' + s.nextSet : ' · Hora de continuar!');
+    void scheduleAlert(s.endAt, body).catch(() => {
+      window.dispatchEvent(new Event('rest-alert-error'));
+    });
+  }
   state = s;
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
@@ -40,8 +48,8 @@ function set(s: TimerState) {
 export const timerPrefs = { sound: true, vibration: true };
 
 export const restTimer = {
-  start(sec: number, label = 'Descanso') {
-    set({ ...empty, endAt: Date.now() + sec * 1000, totalMs: sec * 1000, label });
+  start(sec: number, label = 'Descanso', nextSet = '') {
+    set({ ...empty, endAt: Date.now() + sec * 1000, totalMs: sec * 1000, label, nextSet });
   },
   add(sec: number) {
     if (state.endAt) {
@@ -111,7 +119,7 @@ export function beep() {
 function check() {
   if (state.endAt && Date.now() >= state.endAt) {
     const late = Date.now() - state.endAt > 5000; // terminou enquanto o app estava em segundo plano
-    if (!late) beep();
+    if (!late && !hasAlert(state.endAt)) beep();
     set({ ...state, endAt: null, pausedLeft: null, finishedAt: Date.now(), alerted: true });
   } else if (state.finishedAt && Date.now() - state.finishedAt > 6000) {
     set(empty);

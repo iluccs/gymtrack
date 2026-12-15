@@ -2,7 +2,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
-  "rewrites": [{ "source": "/((?!assets/|sw.js|workbox-|manifest.webmanifest|.*\\.png|.*\\.svg).*)", "destination": "/index.html" }],
+  "functions": { "api/rest.mjs": { "maxDuration": 300 } },
+  "rewrites": [{ "source": "/((?!api/|rest-push.js|assets/|sw.js|workbox-|manifest.webmanifest|.*\\.png|.*\\.svg).*)", "destination": "/index.html" }],
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] },
     { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
